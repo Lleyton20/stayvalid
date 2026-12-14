@@ -1,0 +1,103 @@
+"""Reminder scheduling + outbox worker."""
+
+from datetime import date, datetime, timedelta, timezone
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from ..models import Document, Reminder, ReminderStatus, User
+from .notifier import ConsoleNotifier, Notifier
+
+ALLOWED_OFFSETS = (180, 120, 90, 60, 45, 30, 21, 14, 7, 3, 1, 0)
+
+
+def schedule_for(expiry: date, offsets: list[int]) -> list[tuple[int, date]]:
+    """(offset_days, remind_on) pairs for an expiry date."""
+    return [(o, expiry - timedelta(days=o)) for o in sorted(set(offsets), reverse=True)]
+
+
+def regenerate_reminders(db: Session, document: Document, today: date) -> None:
+    """Rebuild unsent reminders for a document from the owner's offsets.
+
+    Sent reminders are history and are kept; pending/due ones are
+    replaced so edits to the expiry date never leave stale nudges.
+    """
+    owner = db.get(User, document.user_id)
+    offsets = owner.offsets if owner else []
+    for old in list(document.reminders):
+        if old.status in (ReminderStatus.pending.value, ReminderStatus.due.value):
+            db.delete(old)
+    db.flush()
+    for offset, remind_on in schedule_for(document.expiry_date, offsets):
+        status = (
+            ReminderStatus.due.value
+            if remind_on <= today
+            else ReminderStatus.pending.value
+        )
+        db.add(
+            Reminder(
+                user_id=document.user_id,
+                document_id=document.id,
+                offset_days=offset,
+                remind_on=remind_on,
+                status=status,
+            )
+        )
+
+
+def refresh_due(db: Session, today: date) -> int:
+    """Flip pending reminders whose date has arrived to due."""
+    rows = db.scalars(
+        select(Reminder).where(
+            Reminder.status == ReminderStatus.pending.value,
+            Reminder.remind_on <= today,
+        )
+    ).all()
+    for row in rows:
+        row.status = ReminderStatus.due.value
+    return len(rows)
+
+
+def process_due_reminders(
+    db: Session, today: date, notifier: Notifier | None = None
+) -> int:
+    """Send every due reminder through the notifier; mark sent after.
+
+    Returns the number sent. Safe to run repeatedly (idempotent):
+    sent rows are never re-sent.
+    """
+    notifier = notifier or ConsoleNotifier()
+    refresh_due(db, today)
+    rows = db.scalars(
+        select(Reminder)
+        .where(Reminder.status == ReminderStatus.due.value)
+        .order_by(Reminder.remind_on)
+    ).all()
+    sent = 0
+    for row in rows:
+        document = db.get(Document, row.document_id)
+        owner = db.get(User, row.user_id)
+        if document is None or owner is None:
+            row.status = ReminderStatus.cancelled.value
+            continue
+        label = document.label or document.type.replace("_", " ").title()
+        days = (document.expiry_date - today).days
+        when = (
+            f"expires in {days} day(s) on {document.expiry_date.isoformat()}"
+            if days >= 0
+            else f"expired on {document.expiry_date.isoformat()}"
+        )
+        notifier.notify(
+            to_email=owner.email,
+            subject=f"StayValid: {label} {when}",
+            body=(
+                f"Your {label} {when}. "
+                "Open StayValid for renewal guidance, and confirm "
+                "next steps with your DSO."
+            ),
+        )
+        row.status = ReminderStatus.sent.value
+        row.sent_at = datetime.now(timezone.utc)
+        sent += 1
+    db.commit()
+    return sent
