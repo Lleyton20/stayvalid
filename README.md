@@ -73,6 +73,25 @@ to matter and plain-language guidance on where renewal actually happens.
   calendar
 - **Demo account** — one click, sample dates spanning every status level,
   refreshed relative to today so it never goes stale
+- **Agent chat** (`POST /agent/chat`, Phase A steps 1–2) — ask "will my
+  travel signature still be valid on 2027-03-15?" and get an answer
+  computed by the tool layer, never guessed. Guardrails run in code
+  before any planner: pasted document numbers are refused (never stored,
+  never echoed), and high-stakes topics (reinstatement, status
+  violations, denied entry, unauthorized employment) escalate to the
+  student's DSO instead of being answered. Authenticated, rate-limited
+  per user, messages not persisted. Honest note: no LLM is wired in yet
+  — a deterministic intent router picks the tool and phrases its result
+  behind the same planner interface an LLM will later implement under a
+  guardrail system prompt. Real output:
+
+  ```json
+  {
+    "reply": "Your travel signature expires 2027-03-01, so on 2027-03-15 it is no longer valid (-14 days remaining, status: expired).",
+    "tools_used": ["days_until_expiry"],
+    "guardrail": null
+  }
+  ```
 - **Agent tool API** (Phase A, step 1) — five typed tools
   (`get_documents`, `days_until_expiry`, `get_reminder_schedule`,
   `get_renewal_guidance`, `add_document_date`) with JSON-schema specs,
@@ -211,9 +230,11 @@ cookies + HSTS.
 
 ## Limitations (honest list)
 
-- No chat/agent UI yet — the tool API above is Phase A step 1; the chat
-  endpoint, document-number refusal in chat, and the eval set are the
-  next roadmap steps. Nothing calls an LLM today.
+- No chat UI or LLM planner yet — `POST /agent/chat` ships with a
+  deterministic planner, document-number refusal, and DSO escalation
+  (Phase A step 2); the dashboard chat panel and the eval set are next.
+  Nothing calls an LLM today, and the README says so wherever the agent
+  is mentioned.
 - No real email/push delivery yet — console notifier + iCal export cover
   the demo; production needs an email provider and a scheduler.
 - No password reset flow or MFA yet (ROADMAP Phase C).
@@ -227,7 +248,7 @@ cookies + HSTS.
 ## Tests
 
 ```bash
-cd backend && python -m pytest -q   # 45 tests: auth, CRUD, status edges, reminders, iCal, privacy, security regressions, agent tools
+cd backend && python -m pytest -q   # 51 tests: auth, CRUD, status edges, reminders, iCal, privacy, security regressions, agent tools + chat guardrails
 cd frontend && npm run build        # typecheck + production build
 ```
 

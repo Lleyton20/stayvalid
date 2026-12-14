@@ -1,6 +1,6 @@
 # StayValid Roadmap — from tracker to trusted companion
 
-**Owner:** Lleyton Magama · **Written:** 2026-12-14 · **Status:** Phase A in progress (step 1 shipped 2026-12-14)
+**Owner:** Lleyton Magama · **Written:** 2026-12-14 · **Status:** Phase A in progress (steps 1–2 shipped 2026-12-14)
 **User direction (2026-12-14):** "I want the stay valid project to end up being a great app actually so I want it to be strong enough bullets and time."
 **How this file is used:** the daily-build job executes from here, one small
 feature per session (~5h drifting interval), logging each session in
@@ -50,8 +50,8 @@ export, one-click demo account, README with real screenshots, CI with
 dependency scanning. 36 backend tests. A 2026-12-14 security audit +
 hardening pass and ARCHITECTURE.md/SECURITY.md (module boundaries, threat
 model, scaling path 100 → 10,000 students) are done ahead of Phase C.
-Agent tool API shipped 2026-12-14 (45 backend tests); chat endpoint is
-next. Not yet: chat UI/evals, real reminder delivery, deployment, real users.
+Agent tool API + guarded chat endpoint shipped 2026-12-14
+(51 backend tests). Not yet: chat UI/evals, real reminder delivery, deployment, real users.
 
 ---
 
@@ -65,15 +65,16 @@ Features, in build order (each ≈ one daily session unless noted):
 1. ✅ **Tool API** (shipped 2026-12-14) — typed tools over existing services: `get_documents`,
    `days_until_expiry`, `get_reminder_schedule`, `get_renewal_guidance`,
    `add_document_date`. Pure functions first, tested without any LLM.
-2. **Chat endpoint** — `POST /agent/chat` with tool-calling loop; system
-   prompt encodes the guardrails (dates-not-documents, DSO disclaimer,
-   escalation list, "I don't know — ask your DSO" when unsure).
-3. **Document-number refusal** — detector for passport/SEVIS-like input in
-   chat; refuses, explains why, never stores it. Tested like the privacy
-   schema tests.
-4. **DSO escalation path** — defined trigger topics (status violation,
-   reinstatement, employment authorization, denied entry) return a safe
-   completion: general info + "talk to your DSO" + how to reach them.
+2. ✅ **Chat endpoint** (shipped 2026-12-14) — `POST /agent/chat`,
+   authenticated + rate-limited, messages not persisted. Deterministic
+   planner behind a protocol an LLM planner later implements under the
+   guardrail system prompt (no LLM wired in yet — stated plainly).
+3. ✅ **Document-number refusal** (shipped 2026-12-14) — SEVIS/SSN/
+   labelled-number/long-digit detector; refuses, never stores, never
+   echoes. Dates are explicitly not flagged.
+4. ✅ **DSO escalation path** (shipped 2026-12-14) — reinstatement,
+   status violation, denied entry, unauthorized employment etc. return
+   a safe completion pointing at the DSO instead of an answer.
 5. **Chat UI** — simple panel in the dashboard, suggested starter questions,
    disclaimer visible, conversation not persisted by default (privacy).
 6. **Eval set in CI** — 50+ questions with known-correct answers (date math,
