@@ -12,12 +12,14 @@ from fastapi.testclient import TestClient
 
 from app.database import Base, engine, init_db
 from app.main import app
+from app.ratelimit import limiter
 
 
 @pytest.fixture()
 def client():
     Base.metadata.drop_all(bind=engine)
     init_db()
+    limiter.reset()  # rate-limit state is per-process; isolate tests
     with TestClient(app) as test_client:
         yield test_client
 

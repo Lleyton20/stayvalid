@@ -49,6 +49,10 @@ class User(Base):
     reminder_offsets: Mapped[str] = mapped_column(
         String(80), default=DEFAULT_REMINDER_OFFSETS
     )
+    # Bumped to invalidate every outstanding access token at once
+    # (logout-everywhere, future password change). Access JWTs carry
+    # the version they were minted with; deps.py rejects stale ones.
+    token_version: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow
     )
@@ -57,6 +61,9 @@ class User(Base):
         back_populates="owner", cascade="all, delete-orphan"
     )
     reminders: Mapped[list["Reminder"]] = relationship(
+        back_populates="owner", cascade="all, delete-orphan"
+    )
+    refresh_tokens: Mapped[list["RefreshToken"]] = relationship(
         back_populates="owner", cascade="all, delete-orphan"
     )
 
@@ -121,3 +128,34 @@ class Reminder(Base):
 
     owner: Mapped[User] = relationship(back_populates="reminders")
     document: Mapped[Document] = relationship(back_populates="reminders")
+
+
+class RefreshToken(Base):
+    """A revocable, rotating refresh token (only its hash is stored).
+
+    The browser holds the raw token in an httpOnly cookie; the database
+    holds a SHA-256 hash, so a database leak does not leak usable
+    sessions. Each refresh revokes the presented token and issues a new
+    one in the same family. Presenting an already-revoked token means
+    possible theft, so the whole family is revoked.
+    """
+
+    __tablename__ = "refresh_tokens"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    token_hash: Mapped[str] = mapped_column(
+        String(64), unique=True, index=True
+    )
+    family_id: Mapped[str] = mapped_column(String(36), index=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    revoked_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow
+    )
+
+    owner: Mapped[User] = relationship(back_populates="refresh_tokens")

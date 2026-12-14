@@ -1,20 +1,76 @@
+"""Runtime configuration, read once from the environment.
+
+Security posture:
+- In production (STAYVALID_ENV=production) the app refuses to start
+  without a strong STAYVALID_SECRET_KEY, the demo account is off unless
+  explicitly enabled, refresh cookies are Secure, and the OpenAPI docs
+  are disabled. Development defaults exist only so the demo runs with
+  zero setup — they must never reach a real deployment.
+"""
+
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+
+_DEV_SECRET = "dev-only-change-me-in-production"
+
+
+def _env_bool(name: str, default: bool) -> bool:
+    raw = os.getenv(name)
+    if raw is None:
+        return default
+    return raw.strip().lower() in ("1", "true", "yes", "on")
+
+
+def _cors_origins() -> tuple[str, ...]:
+    raw = os.getenv(
+        "STAYVALID_CORS_ORIGINS",
+        "http://localhost:5173,http://127.0.0.1:5173",
+    )
+    return tuple(o.strip() for o in raw.split(",") if o.strip())
 
 
 @dataclass(frozen=True)
 class Settings:
-    secret_key: str = os.getenv(
-        "STAYVALID_SECRET_KEY", "dev-only-change-me-in-production"
-    )
+    env: str = os.getenv("STAYVALID_ENV", "development").strip().lower()
+    secret_key: str = os.getenv("STAYVALID_SECRET_KEY", _DEV_SECRET)
     database_url: str = os.getenv(
         "STAYVALID_DATABASE_URL", "sqlite:///./stayvalid.db"
     )
-    enable_demo: bool = (
-        os.getenv("STAYVALID_ENABLE_DEMO", "true").lower() == "true"
+    # Demo is a development convenience. In production it stays off
+    # unless someone explicitly turns it on.
+    enable_demo: bool = _env_bool(
+        "STAYVALID_ENABLE_DEMO",
+        os.getenv("STAYVALID_ENV", "development").strip().lower()
+        != "production",
     )
-    token_ttl_hours: int = 24 * 7
+    cors_origins: tuple[str, ...] = field(default_factory=_cors_origins)
+    # Short-lived access tokens + rotating, revocable refresh tokens.
+    access_token_ttl_minutes: int = int(
+        os.getenv("STAYVALID_ACCESS_TOKEN_TTL_MINUTES", "30")
+    )
+    refresh_token_ttl_days: int = int(
+        os.getenv("STAYVALID_REFRESH_TOKEN_TTL_DAYS", "14")
+    )
     algorithm: str = "HS256"
+
+    @property
+    def is_production(self) -> bool:
+        return self.env == "production"
+
+    def validate(self) -> None:
+        """Fail fast on unsafe production configuration."""
+        if self.is_production:
+            if self.secret_key == _DEV_SECRET or len(self.secret_key) < 32:
+                raise RuntimeError(
+                    "STAYVALID_SECRET_KEY must be set to a random value "
+                    "of at least 32 characters in production."
+                )
+            if "*" in self.cors_origins:
+                raise RuntimeError(
+                    "STAYVALID_CORS_ORIGINS must list explicit origins "
+                    "in production, never '*'."
+                )
 
 
 settings = Settings()
+settings.validate()
