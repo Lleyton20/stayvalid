@@ -1,0 +1,110 @@
+# StayValid — Walkthrough
+
+How to explain this project, defend the decisions, and answer interview
+questions honestly.
+
+## The one-sentence version
+
+"StayValid tracks the expiry dates that decide an international student's
+status — passport, I-20, travel signature, EAD — and reminds them early
+enough to act, while storing only types and dates, never document numbers,
+so a breach can't leak anyone's identity documents."
+
+## Mental model
+
+Three layers, each with one job:
+
+1. **Status engine** (`services/status.py`) — pure functions. Given an expiry
+   date and today, return valid / expiring soon (≤90d) / urgent (≤30d) /
+   expired. No database, no clock reads inside — `today` is a parameter,
+   which is why leap-year and boundary tests are trivial.
+2. **Reminder outbox** (`services/reminders.py`) — when a document is created
+   or edited, unsent reminders are regenerated from the user's offsets
+   (default 90/60/30/14/7/1 days). A worker flips pending → due when the
+   date arrives, sends through a notifier, then marks sent. Sent rows are
+   history and are never touched again.
+3. **Privacy boundary** (`models.py` + `schemas.py`) — the schema has no
+   identifier columns, the API forbids unknown fields (so `passport_number`
+   in a request is a 422), and notes reject 7+ digit runs.
+
+The frontend is a typed React SPA talking REST to FastAPI; the Vite dev
+server proxies `/api` so there's no CORS friction locally.
+
+## Why these choices
+
+- **"Dates, not documents"** — the users are F-1 students; their passport and
+  SEVIS numbers are high-value targets. I designed the schema so the
+  dangerous data *cannot* exist, then wrote tests that fail CI if anyone adds
+  such a column. Privacy as an invariant, not a promise.
+- **Date-to-date comparison** — document expiry is a calendar fact, not a
+  timestamp. Comparing datetimes would make status depend on timezone and
+  time of day; comparing dates makes it stable and testable.
+- **Outbox pattern for reminders** — same pattern as payment/webhook systems:
+  write intent as rows, deliver asynchronously, mark sent only after success,
+  make the worker idempotent so cron can run it as often as it likes.
+- **Argon2 + JWT** — Argon2 is the current password-hashing recommendation;
+  JWT keeps the API stateless for a single-node app. I know the tradeoff
+  (no revocation) and documented it.
+- **Hand-rolled iCal** — RFC 5545 all-day events are ~60 lines; a dependency
+  would be more code to audit than the format itself. Text escaping and CRLF
+  endings are tested.
+- **Demo seed relative to today** — sample dates are computed from today on
+  each demo login, so a reviewer always sees every status level. Static seed
+  dates would rot within weeks.
+
+## Likely interview questions
+
+**"Why not store the document numbers so users can look them up?"**
+Because the value (convenience) is small and the risk (identity theft,
+status fraud) is large, for a group that can't easily replace documents or
+absorb the damage. If a user needs their number, it's on the physical
+document. StayValid's job is the date.
+
+**"How do reminders actually get sent in production?"**
+The outbox worker runs on a schedule (cron/queue), picks up due rows, and
+calls a notifier. Today that's a console logger; the `Notifier` protocol is
+one method, so email (SMTP/provider) or webhook delivery drops in without
+touching scheduling logic. The stubs raise `NotImplementedError` instead of
+pretending — I don't fake sends.
+
+**"What happens if a user edits an expiry date after reminders were sent?"**
+Sent reminders stay as history. Pending/due ones are deleted and regenerated
+from the new date and the user's current offsets. No stale nudges, no
+duplicate sends.
+
+**"How did you handle timezones?"**
+By refusing to use datetimes for status. Expiry is a `date`; today is a
+`date`; subtraction gives whole days. The one place timezone could bite —
+server date vs user date near midnight — shifts a status by at most the
+boundary day, and "urgent" starts 30 days out, so nobody is surprised.
+
+**"Travel signature logic?"**
+Endorsements are generally valid 12 months, 6 on post-completion OPT. The
+backend has `add_months` with month-end clamping (Jan 31 + 1 month = Feb
+28/29, tested across leap years) and the form suggests the computed expiry
+when you enter a signature date. Guidance still tells users to confirm with
+their DSO — the app suggests, the DSO decides.
+
+**"How would this scale to a whole university?"**
+Postgres via the existing SQLAlchemy layer, reminder worker as a scheduled
+job with row locking (or a queue), email provider behind the notifier
+interface, password reset + token revocation, and per-school guidance
+content. The schema and status engine don't change.
+
+**"What did you deliberately not build?"**
+Real email delivery, password reset, document uploads (by design — never),
+and case-specific immigration advice (by design — guidance is generic with a
+DSO disclaimer). Each is listed in the README limitations.
+
+## Numbers you can safely cite
+
+- 21 backend tests passing (auth, CRUD + ownership isolation, status
+  boundaries, leap-year/month-clamping, reminder lifecycle + idempotent
+  worker, iCal output/escaping, privacy schema/API enforcement)
+- 7 document types, 4 status levels, 12 configurable reminder offsets
+- Frontend typechecks strict and builds; CI runs backend tests + frontend
+  build on every push
+- Demo: 6 sample documents spanning all 4 statuses, one click, no signup
+
+Do not claim users, downloads, or impact metrics — none exist yet. The
+honest story is the design: privacy by schema for a vulnerable user group.

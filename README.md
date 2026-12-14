@@ -1,0 +1,182 @@
+# StayValid
+
+**Never lose status over a missed date.**
+
+StayValid is a document-expiry tracker for international students. It tracks
+the dates that quietly decide an F-1 student's life — passport expiry, I-20
+program end date, travel signature, EAD card, visa, state ID — and reminds
+you at 90 / 60 / 30 / 14 / 7 / 1 days out, while there is still time to act.
+
+## Dates, not documents
+
+This is the product's defining design decision:
+
+> **StayValid stores document types and dates. Nothing else.**
+> No passport numbers. No SEVIS IDs. No visa or EAD numbers. No photos
+> or scans. Those fields do not exist in the database schema, the API
+> rejects them with `422` if a client tries to send them, and free-text
+> notes reject long digit runs so numbers can't be smuggled in.
+
+International students are a vulnerable group: a leaked passport or SEVIS
+number can do real damage. A breach of StayValid's database leaks *dates* —
+annoying, not identity-threatening. The safest data to protect is data you
+never collected. Tests enforce this (`backend/tests/test_privacy.py`), so a
+future contributor can't quietly add an identifier column without CI failing.
+
+## Why this exists
+
+Ask any international student: status rarely ends with a dramatic event. It
+ends with a travel signature that expired last month, a program end date
+nobody circled, an EAD renewal window that closed. The information exists —
+scattered across PDFs, portals, and a DSO's inbox. StayValid puts every date
+on one timeline, sorted by urgency, with reminders that arrive early enough
+to matter and plain-language guidance on where renewal actually happens.
+
+## Features
+
+- **Accounts** — register/login, Argon2-hashed passwords, JWT sessions
+- **Document tracking** — passport, F-1 visa, I-20 program end, EAD card,
+  driver's license/state ID, travel signature, custom; expiry date, optional
+  issue date and notes
+- **Status engine** — `valid` / `expiring soon` (≤90d) / `urgent` (≤30d) /
+  `expired`, computed date-to-date so timezone and time-of-day never flip a
+  status early; travel-signature expiry helper (12 months, 6 on OPT)
+- **Reminders** — configurable offsets per user, stored in an outbox with
+  pending/due/sent states and an idempotent worker; console notifier ships,
+  email/webhook notifiers are honest interface stubs
+- **Renewal guidance** — generic, factual next steps per document type, with
+  a clear "not legal/immigration advice — confirm with your DSO" disclaimer
+- **Dashboard** — urgency-sorted timeline + status summary counts
+- **iCal export** — expiry and reminder dates as a `.ics` for your real
+  calendar
+- **Demo account** — one click, sample dates spanning every status level,
+  refreshed relative to today so it never goes stale
+
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph Frontend["React + Vite + TypeScript"]
+        UI[Dashboard / forms / guidance]
+    end
+    subgraph Backend["FastAPI"]
+        AUTH[Auth router<br/>Argon2 + JWT]
+        DOCS[Documents router]
+        REM[Reminders router]
+        EXP[iCal + guidance]
+        STATUS[Status engine<br/>pure date math]
+        OUTBOX[Reminder outbox<br/>pending → due → sent]
+        NOTIFY[Notifier interface<br/>console / email / webhook]
+    end
+    DB[(SQLite<br/>types + dates only)]
+
+    UI -->|REST + Bearer JWT| AUTH
+    UI --> DOCS
+    UI --> REM
+    UI --> EXP
+    DOCS --> STATUS
+    DOCS -->|regenerate on write| OUTBOX
+    REM --> OUTBOX
+    OUTBOX --> NOTIFY
+    AUTH --> DB
+    DOCS --> DB
+    OUTBOX --> DB
+```
+
+Backend layout: `routers/` (HTTP), `services/` (status engine, reminder
+scheduling/worker, iCal generation, guidance content, notifiers, demo seed),
+`models.py` (schema), `schemas.py` (validation, including the privacy
+rules). The status engine and reminder scheduling are pure functions with no
+I/O, which is what makes the edge cases — leap years, month-end clamping,
+status boundaries — cheap to test exhaustively.
+
+## Quickstart
+
+Backend (Python 3.12):
+
+```bash
+cd backend
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements-dev.txt
+python -m app.seed            # creates demo@stayvalid.app / demo-password-123
+uvicorn app.main:app --reload # http://localhost:8000, docs at /docs
+```
+
+Frontend (Node 22), in a second terminal:
+
+```bash
+cd frontend
+npm install
+npm run dev                   # http://localhost:5173
+```
+
+Open the app and click **"Try the demo account"** — you'll see six tracked
+dates across every status level, including an expired travel signature.
+Configuration is via environment variables; see `.env.example`
+(`STAYVALID_SECRET_KEY`, `STAYVALID_DATABASE_URL`, `STAYVALID_ENABLE_DEMO`).
+
+## API reference
+
+| Method | Path | Auth | Purpose |
+|---|---|---|---|
+| POST | `/auth/register` | – | Create account, returns JWT |
+| POST | `/auth/login` | – | Log in, returns JWT |
+| POST | `/auth/demo` | – | Demo account with refreshed sample dates |
+| GET | `/auth/me` | ✓ | Current user + reminder offsets |
+| GET | `/dashboard` | ✓ | Status summary + urgency-sorted documents |
+| GET/POST | `/documents` | ✓ | List / create tracked dates |
+| PUT/DELETE | `/documents/{id}` | ✓ | Update / delete (regenerates reminders) |
+| GET | `/reminders` | ✓ | Reminder outbox for the user |
+| PUT | `/settings/reminders` | ✓ | Set reminder offsets (days before expiry) |
+| POST | `/reminders/process` | ✓ | Run the outbox worker (cron in production) |
+| GET | `/export/ical` | ✓ | Download `.ics` of expiry + reminder dates |
+| GET | `/guidance/{type}` | – | Generic renewal guidance + disclaimer |
+| GET | `/health` | – | Health check |
+
+## Design decisions & tradeoffs
+
+- **Privacy by schema, not by policy.** Policies get violated; missing
+  columns can't leak. The cost: StayValid can never pre-fill a renewal form
+  for you. That's a trade worth making for this user group.
+- **Date-only math.** Statuses compare `date` to `date`, never datetimes, so
+  a student in any timezone sees the same status all day. The cost: no
+  "expires at 5pm" precision — irrelevant for document dates.
+- **Outbox reminders.** Reminders are rows with states, sent by a worker
+  that marks `sent` only after the notifier returns, and never re-sends.
+  The console notifier is the honest default; email needs real credentials
+  and is stubbed to raise rather than fake a send.
+- **SQLite + single node.** Right-sized for a campus-scale tool and trivial
+  to self-host; the SQLAlchemy layer means Postgres is a connection-string
+  change when it outgrows that.
+- **Guidance stays generic.** StayValid says where to go and what to ask; it
+  never gives case-specific immigration advice, and every guidance response
+  carries the DSO disclaimer.
+
+## Limitations (honest list)
+
+- No real email/push delivery yet — console notifier + iCal export cover
+  the demo; production needs an email provider and a scheduler.
+- No password reset flow yet.
+- Guidance content is US F-1 focused; other visa types/countries would need
+  their own reviewed content.
+- JWTs are long-lived (7 days) with no revocation list — fine for this
+  scope, noted for production hardening.
+
+## Tests
+
+```bash
+cd backend && python -m pytest -q   # auth, CRUD, status edges, reminders, iCal, privacy
+cd frontend && npm run build        # typecheck + production build
+```
+
+CI (GitHub Actions) runs both on every push.
+
+## Disclaimer
+
+StayValid provides general information and date reminders only. It is not
+legal or immigration advice. Always confirm your situation with your
+school's Designated School Official (DSO) or an immigration attorney.
+
+## License
+
+MIT
