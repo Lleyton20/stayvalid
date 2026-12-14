@@ -86,10 +86,42 @@ when you enter a signature date. Guidance still tells users to confirm with
 their DSO — the app suggests, the DSO decides.
 
 **"How would this scale to a whole university?"**
-Postgres via the existing SQLAlchemy layer, reminder worker as a scheduled
-job with row locking (or a queue), email provider behind the notifier
-interface, password reset + token revocation, and per-school guidance
-content. The schema and status engine don't change.
+Staged, bottleneck-first (full path in ARCHITECTURE.md): at ~100 students
+SQLite plus deployment hygiene is enough; at ~1,000, Postgres via the
+existing SQLAlchemy layer, the reminder worker as its own process claiming
+rows with SKIP LOCKED, and the rate limiter moved to Redis; at ~10,000 the
+API scales horizontally because it's already stateless, a queue sits
+between scheduler and notifiers, and agent cost — not web throughput — is
+the real constraint. The schema, status engine, and privacy boundary don't
+change at any stage.
+
+**"How do sessions work? What if a token is stolen?"**
+Access tokens are JWTs that live 30 minutes in frontend memory only —
+never localStorage, so XSS can't steal a long-lived credential. The
+long-lived piece is a refresh token in an httpOnly cookie; the database
+stores only its hash. Every refresh rotates it (single-use), and replaying
+an old one revokes the whole token family, which is the theft signal.
+Logout revokes the family; logout-everywhere bumps a token version that
+instantly invalidates outstanding access JWTs. Auth endpoints are rate
+limited, and login timing is equalized so responses don't reveal whether
+an email is registered.
+
+**"Where are the security boundaries?"**
+Four layers, each tested: the schema has no identifier columns; the API
+rejects unknown fields, so a client can't even send a passport number;
+free text rejects document-number-shaped input and control characters;
+logs never contain recipient emails or reminder bodies. Authorization is
+owner-scoped everywhere and other users' resources return 404. The threat
+model and honest limitations are in SECURITY.md — including what isn't
+done yet (password reset, MFA, deployment hardening).
+
+**"How is the codebase organized so it stays easy to build on?"**
+Routers do HTTP only, services hold business logic (pure functions where
+possible), models are just tables, validation lives in schemas. The
+dependency rule is routers → services → models, never backwards, and
+ARCHITECTURE.md has a feature recipe: pure logic + tests first, then
+schema, router, frontend call, docs. New delivery channels implement a
+one-method Notifier interface without touching scheduling.
 
 **"What did you deliberately not build?"**
 Real email delivery, password reset, document uploads (by design — never),
@@ -98,12 +130,13 @@ DSO disclaimer). Each is listed in the README limitations.
 
 ## Numbers you can safely cite
 
-- 21 backend tests passing (auth, CRUD + ownership isolation, status
-  boundaries, leap-year/month-clamping, reminder lifecycle + idempotent
-  worker, iCal output/escaping, privacy schema/API enforcement)
+- 36 backend tests passing (auth + session rotation/reuse detection,
+  CRUD + ownership isolation, status boundaries, leap-year/month-clamping,
+  reminder lifecycle + idempotent worker, iCal output/escaping, privacy
+  schema/API enforcement, security regressions from the 2026-12-14 audit)
 - 7 document types, 4 status levels, 12 configurable reminder offsets
-- Frontend typechecks strict and builds; CI runs backend tests + frontend
-  build on every push
+- Frontend typechecks strict and builds; CI runs backend tests, frontend
+  build, and pip-audit/npm-audit dependency scans on every push
 - Demo: 6 sample documents spanning all 4 statuses, one click, no signup
 
 Do not claim users, downloads, or impact metrics — none exist yet. The

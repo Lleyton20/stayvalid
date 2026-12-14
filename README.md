@@ -54,7 +54,9 @@ to matter and plain-language guidance on where renewal actually happens.
 
 ## Features
 
-- **Accounts** — register/login, Argon2-hashed passwords, JWT sessions
+- **Accounts** — register/login, Argon2-hashed passwords, 30-minute
+  access tokens in memory + rotating httpOnly refresh cookies,
+  auth rate limiting, logout-everywhere revocation
 - **Document tracking** — passport, F-1 visa, I-20 program end, EAD card,
   driver's license/state ID, travel signature, custom; expiry date, optional
   issue date and notes
@@ -104,11 +106,17 @@ flowchart LR
 ```
 
 Backend layout: `routers/` (HTTP), `services/` (status engine, reminder
-scheduling/worker, iCal generation, guidance content, notifiers, demo seed),
-`models.py` (schema), `schemas.py` (validation, including the privacy
-rules). The status engine and reminder scheduling are pure functions with no
-I/O, which is what makes the edge cases — leap years, month-end clamping,
-status boundaries — cheap to test exhaustively.
+scheduling/worker, sessions, iCal generation, guidance content, notifiers,
+demo seed), `models.py` (schema), `schemas.py` (validation, including the
+privacy rules). The status engine and reminder scheduling are pure
+functions with no I/O, which is what makes the edge cases — leap years,
+month-end clamping, status boundaries — cheap to test exhaustively.
+
+**[ARCHITECTURE.md](ARCHITECTURE.md)** is the 10-minute tour: module map
+and dependency rules, data model, auth and reminder flows, how to add a
+feature, and the scaling path from 100 to 10,000 students.
+**[SECURITY.md](SECURITY.md)** covers the threat model, practices, audit
+history, and honest limitations.
 
 ## Quickstart
 
@@ -133,14 +141,21 @@ npm run dev                   # http://localhost:5173
 Open the app and click **"Try the demo account"** — you'll see six tracked
 dates across every status level, including an expired travel signature.
 Configuration is via environment variables; see `.env.example`
-(`STAYVALID_SECRET_KEY`, `STAYVALID_DATABASE_URL`, `STAYVALID_ENABLE_DEMO`).
+(`STAYVALID_ENV`, `STAYVALID_SECRET_KEY`, `STAYVALID_DATABASE_URL`,
+`STAYVALID_ENABLE_DEMO`, `STAYVALID_CORS_ORIGINS`). Production
+(`STAYVALID_ENV=production`) refuses to start without a strong secret,
+disables the demo account and API docs by default, and sets Secure
+cookies + HSTS.
 
 ## API reference
 
 | Method | Path | Auth | Purpose |
 |---|---|---|---|
-| POST | `/auth/register` | – | Create account, returns JWT |
-| POST | `/auth/login` | – | Log in, returns JWT |
+| POST | `/auth/register` | – | Create account, access JWT + refresh cookie |
+| POST | `/auth/login` | – | Log in, access JWT + refresh cookie |
+| POST | `/auth/refresh` | cookie | Rotate refresh token, new access JWT |
+| POST | `/auth/logout` | cookie | Revoke session family |
+| POST | `/auth/logout-all` | ✓ | Revoke all sessions + access tokens |
 | POST | `/auth/demo` | – | Demo account with refreshed sample dates |
 | GET | `/auth/me` | ✓ | Current user + reminder offsets |
 | GET | `/dashboard` | ✓ | Status summary + urgency-sorted documents |
@@ -148,7 +163,7 @@ Configuration is via environment variables; see `.env.example`
 | PUT/DELETE | `/documents/{id}` | ✓ | Update / delete (regenerates reminders) |
 | GET | `/reminders` | ✓ | Reminder outbox for the user |
 | PUT | `/settings/reminders` | ✓ | Set reminder offsets (days before expiry) |
-| POST | `/reminders/process` | ✓ | Run the outbox worker (cron in production) |
+| POST | `/reminders/process` | ✓ | Run the outbox worker for your reminders (cron in production) |
 | GET | `/export/ical` | ✓ | Download `.ics` of expiry + reminder dates |
 | GET | `/guidance/{type}` | – | Generic renewal guidance + disclaimer |
 | GET | `/health` | – | Health check |
@@ -176,20 +191,23 @@ Configuration is via environment variables; see `.env.example`
 
 - No real email/push delivery yet — console notifier + iCal export cover
   the demo; production needs an email provider and a scheduler.
-- No password reset flow yet.
+- No password reset flow or MFA yet (ROADMAP Phase C).
 - Guidance content is US F-1 focused; other visa types/countries would need
   their own reviewed content.
-- JWTs are long-lived (7 days) with no revocation list — fine for this
-  scope, noted for production hardening.
+- Rate limiting is per-process; multi-instance deployment moves it to
+  Redis (see ARCHITECTURE.md scaling path).
+- Not yet deployed for real students — HTTPS, backups, and trust pages
+  land with ROADMAP Phase C. See SECURITY.md for the full honest list.
 
 ## Tests
 
 ```bash
-cd backend && python -m pytest -q   # 21 tests: auth, CRUD, status edges, reminders, iCal, privacy
+cd backend && python -m pytest -q   # 36 tests: auth, CRUD, status edges, reminders, iCal, privacy, security regressions
 cd frontend && npm run build        # typecheck + production build
 ```
 
-CI (GitHub Actions) runs both on every push.
+CI (GitHub Actions) runs both on every push, plus `pip-audit` and
+`npm audit` dependency scans.
 
 ## Disclaimer
 

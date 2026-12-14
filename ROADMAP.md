@@ -40,12 +40,16 @@ resume bullet it earns must be true before it is written.
 
 ## Where we are (2026-12-14)
 
-Shipped and tested: Argon2 + JWT auth, 7 document types, status engine
-(valid / expiring soon / urgent / expired, leap-year-tested date math),
-reminder outbox with configurable 90→1-day offsets and an idempotent worker
-(console notifier only — email/webhook are honest raising stubs), renewal
-guidance with DSO disclaimer, urgency-sorted React dashboard, iCal export,
-one-click demo account, README with real screenshots, CI. 21 backend tests.
+Shipped and tested: Argon2 auth with 30-minute access tokens + rotating
+httpOnly refresh cookies, auth rate limiting, 7 document types, status
+engine (valid / expiring soon / urgent / expired, leap-year-tested date
+math), reminder outbox with configurable 90→1-day offsets and an idempotent
+worker (console notifier only — email/webhook are honest raising stubs),
+renewal guidance with DSO disclaimer, urgency-sorted React dashboard, iCal
+export, one-click demo account, README with real screenshots, CI with
+dependency scanning. 36 backend tests. A 2026-12-14 security audit +
+hardening pass and ARCHITECTURE.md/SECURITY.md (module boundaries, threat
+model, scaling path 100 → 10,000 students) are done ahead of Phase C.
 Not yet: agent, real reminder delivery, deployment, real users.
 
 ---
@@ -144,9 +148,10 @@ Features:
 5. **Account deletion + data export** — a student can download everything
    StayValid holds about them (it should fit on one page — that's the point)
    and delete their account completely.
-6. **Production hardening** — password reset flow, session revocation,
-   rate limiting on auth/agent endpoints, dependency updates in CI.
-   (Closes the README's named limitations.)
+6. **Production hardening** — password reset flow and MFA remain;
+   session revocation, auth rate limiting, and dependency scanning in CI
+   shipped early in the 2026-12-14 audit/hardening pass (see SECURITY.md).
+   Agent-endpoint rate limits land with Phase A.
 
 **Definition of done:** public HTTPS URL, demo account works on it, backups
 restore-tested, privacy/terms live, delete/export verified end to end,
