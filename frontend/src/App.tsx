@@ -1,0 +1,244 @@
+import { useCallback, useEffect, useState } from "react";
+import AuthForm from "./components/AuthForm";
+import DocumentCard from "./components/DocumentCard";
+import DocumentForm from "./components/DocumentForm";
+import {
+  api,
+  tokenStore,
+  type Dashboard,
+  type DocumentInput,
+  type DocumentType,
+  type Guidance,
+  type Reminder,
+  type TrackedDocument,
+  type User,
+} from "./lib/api";
+
+const ALL_OFFSETS = [180, 120, 90, 60, 45, 30, 21, 14, 7, 3, 1, 0];
+
+export default function App() {
+  const [user, setUser] = useState<User | null>(null);
+  const [dashboard, setDashboard] = useState<Dashboard | null>(null);
+  const [reminders, setReminders] = useState<Reminder[]>([]);
+  const [editing, setEditing] = useState<TrackedDocument | "new" | null>(null);
+  const [guidance, setGuidance] = useState<Guidance | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  const refresh = useCallback(async () => {
+    const [dash, rems] = await Promise.all([api.dashboard(), api.reminders()]);
+    setDashboard(dash);
+    setReminders(rems);
+  }, []);
+
+  useEffect(() => {
+    if (!tokenStore.get()) {
+      setLoading(false);
+      return;
+    }
+    api
+      .me()
+      .then(async (me) => {
+        setUser(me);
+        await refresh();
+      })
+      .catch(() => tokenStore.clear())
+      .finally(() => setLoading(false));
+  }, [refresh]);
+
+  async function handleAuthenticated(me: User) {
+    setUser(me);
+    await refresh();
+  }
+
+  function logout() {
+    tokenStore.clear();
+    setUser(null);
+    setDashboard(null);
+  }
+
+  async function saveDocument(input: DocumentInput) {
+    if (editing === "new") await api.createDocument(input);
+    else if (editing) await api.updateDocument(editing.id, input);
+    setEditing(null);
+    await refresh();
+  }
+
+  async function deleteDocument(doc: TrackedDocument) {
+    if (!window.confirm(`Stop tracking ${doc.label || doc.type}?`)) return;
+    await api.deleteDocument(doc.id);
+    await refresh();
+  }
+
+  async function showGuidance(type: DocumentType) {
+    setGuidance(await api.guidance(type));
+  }
+
+  async function toggleOffset(offset: number) {
+    if (!user) return;
+    const next = user.reminder_offsets.includes(offset)
+      ? user.reminder_offsets.filter((o) => o !== offset)
+      : [...user.reminder_offsets, offset].sort((a, b) => b - a);
+    if (next.length === 0) {
+      setError("Keep at least one reminder.");
+      return;
+    }
+    try {
+      setUser(await api.updateReminderSettings(next));
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not update reminders.");
+    }
+  }
+
+  if (loading) return <main className="centered">Loading StayValid…</main>;
+  if (!user) {
+    return (
+      <main className="centered">
+        <AuthForm onAuthenticated={handleAuthenticated} />
+      </main>
+    );
+  }
+
+  const summary = dashboard?.summary;
+  const upcoming = reminders.filter(
+    (r) => r.status === "pending" || r.status === "due",
+  );
+
+  return (
+    <main className="layout">
+      <header className="app-header">
+        <div>
+          <h1>StayValid</h1>
+          <p className="tagline">
+            Dates, not documents — {user.display_name || user.email}
+          </p>
+        </div>
+        <div className="header-actions">
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => api.downloadIcal().catch((e) => setError(String(e)))}
+          >
+            Export calendar (.ics)
+          </button>
+          <button type="button" className="secondary" onClick={logout}>
+            Log out
+          </button>
+        </div>
+      </header>
+
+      {error && <p className="error">{error}</p>}
+
+      {summary && (
+        <section className="summary-grid" aria-label="Status summary">
+          <div className="summary-card status-expired">
+            <strong>{summary.expired}</strong> expired
+          </div>
+          <div className="summary-card status-urgent">
+            <strong>{summary.urgent}</strong> urgent (≤30 days)
+          </div>
+          <div className="summary-card status-expiring_soon">
+            <strong>{summary.expiring_soon}</strong> expiring soon (≤90 days)
+          </div>
+          <div className="summary-card status-valid">
+            <strong>{summary.valid}</strong> valid
+          </div>
+        </section>
+      )}
+
+      <section>
+        <div className="section-heading">
+          <h2>Your dates, by urgency</h2>
+          {editing === null && (
+            <button type="button" onClick={() => setEditing("new")}>
+              + Track a document
+            </button>
+          )}
+        </div>
+        {editing !== null && (
+          <DocumentForm
+            initial={editing === "new" ? null : editing}
+            onSave={saveDocument}
+            onCancel={() => setEditing(null)}
+          />
+        )}
+        {dashboard?.documents.length === 0 && editing === null && (
+          <p className="empty">
+            Nothing tracked yet. Add your passport, I-20 program end date,
+            travel signature — dates only, never document numbers.
+          </p>
+        )}
+        <div className="document-list">
+          {dashboard?.documents.map((doc) => (
+            <DocumentCard
+              key={doc.id}
+              doc={doc}
+              onEdit={() => setEditing(doc)}
+              onDelete={() => deleteDocument(doc)}
+              onGuidance={() => showGuidance(doc.type)}
+            />
+          ))}
+        </div>
+      </section>
+
+      {guidance && (
+        <section className="guidance-panel" aria-label="Renewal guidance">
+          <div className="section-heading">
+            <h2>{guidance.title} — renewal guidance</h2>
+            <button type="button" className="link" onClick={() => setGuidance(null)}>
+              Close
+            </button>
+          </div>
+          <p>{guidance.summary}</p>
+          <ol>
+            {guidance.steps.map((step) => (
+              <li key={step}>{step}</li>
+            ))}
+          </ol>
+          <p className="disclaimer">{guidance.disclaimer}</p>
+        </section>
+      )}
+
+      <section>
+        <h2>Reminders</h2>
+        <p className="hint">
+          Remind me this many days before each expiry:
+        </p>
+        <div className="offset-grid">
+          {ALL_OFFSETS.map((offset) => (
+            <label key={offset} className="checkbox">
+              <input
+                type="checkbox"
+                checked={user.reminder_offsets.includes(offset)}
+                onChange={() => toggleOffset(offset)}
+              />
+              {offset === 0 ? "day of" : `${offset}d`}
+            </label>
+          ))}
+        </div>
+        {upcoming.length > 0 ? (
+          <ul className="reminder-list">
+            {upcoming.slice(0, 10).map((r) => (
+              <li key={r.id}>
+                {r.remind_on} — {r.document_label} (
+                {r.offset_days === 0
+                  ? "expires that day"
+                  : `${r.offset_days} days before expiry`}
+                ){r.status === "due" ? " · due now" : ""}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="empty">No upcoming reminders.</p>
+        )}
+      </section>
+
+      <footer className="app-footer">
+        StayValid stores dates, not documents — no passport numbers, SEVIS
+        IDs, or photos, ever. Guidance is general information, not legal or
+        immigration advice; confirm with your DSO.
+      </footer>
+    </main>
+  );
+}
