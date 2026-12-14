@@ -1,0 +1,304 @@
+# StayValid Roadmap — from tracker to trusted companion
+
+**Owner:** Lleyton Magama · **Written:** 2026-12-14 · **Status:** Phase A next
+**User direction (2026-12-14):** "I want the stay valid project to end up being a great app actually so I want it to be strong enough bullets and time."
+**How this file is used:** the daily-build job executes from here, one small
+feature per session (~5h drifting interval), logging each session in
+`~/workspace/projects/BUILD-LOG.md`. Feature choices stay cross-checked
+against `~/workspace/projects/JD-INTELLIGENCE.md` — meaningful, JD-backed,
+real, tested, explainable in an interview. No keyword stuffing, no fake metrics.
+
+## Vision
+
+StayValid becomes the trusted companion that keeps an international student
+in status: first a **tracker** (every important date on one timeline), then
+an **agent** (ask "am I okay to travel in March?" and get a plain-English
+answer grounded in your real dates), then an **awareness engine** (a weekly
+digest, myth-vs-fact cards, and campus resources, delivered where students
+already are — WhatsApp).
+
+**Who it's for:** international students, starting with Grambling State's
+African Students Association and the wider international community Lleyton
+already serves as ASA Membership Coordinator.
+
+**What "great" means here:** not downloads or hype — *real students protected
+from missed dates.* A travel signature renewed in time. A program end date
+circled a semester early. A student who asks the agent instead of panicking
+alone at midnight. Every phase below is judged by that standard, and every
+resume bullet it earns must be true before it is written.
+
+**Non-negotiable design rules (hold in every phase):**
+- **Dates, not documents.** No passport/SEVIS/visa/EAD numbers, no photos —
+  enforced in schema, API, and tests today; the agent refuses them too.
+- **Deterministic code does the math; the LLM only explains.** Deadlines,
+  day counts, and statuses are computed, never generated.
+- **Guidance is general information, never case-specific immigration
+  advice.** Every guidance surface carries the DSO disclaimer; anything
+  about violations, reinstatement, or work authorization escalates to a human.
+- **Do no harm.** If a feature could risk a student's status, money, or
+  safety when it fails, it ships with a guardrail or it doesn't ship.
+
+## Where we are (2026-12-14)
+
+Shipped and tested: Argon2 + JWT auth, 7 document types, status engine
+(valid / expiring soon / urgent / expired, leap-year-tested date math),
+reminder outbox with configurable 90→1-day offsets and an idempotent worker
+(console notifier only — email/webhook are honest raising stubs), renewal
+guidance with DSO disclaimer, urgency-sorted React dashboard, iCal export,
+one-click demo account, README with real screenshots, CI. 21 backend tests.
+Not yet: agent, real reminder delivery, deployment, real users.
+
+---
+
+## Phase A — Agent layer
+
+*Goal: students can ask questions and get answers grounded in their own
+dates, with proof the agent is safe. This is also the top JD gap
+(NVIDIA/Bloomberg/Sierra ask for agentic workflows **and evaluation**).*
+
+Features, in build order (each ≈ one daily session unless noted):
+1. **Tool API** — typed tools over existing services: `get_documents`,
+   `days_until_expiry`, `get_reminder_schedule`, `get_renewal_guidance`,
+   `add_document_date`. Pure functions first, tested without any LLM.
+2. **Chat endpoint** — `POST /agent/chat` with tool-calling loop; system
+   prompt encodes the guardrails (dates-not-documents, DSO disclaimer,
+   escalation list, "I don't know — ask your DSO" when unsure).
+3. **Document-number refusal** — detector for passport/SEVIS-like input in
+   chat; refuses, explains why, never stores it. Tested like the privacy
+   schema tests.
+4. **DSO escalation path** — defined trigger topics (status violation,
+   reinstatement, employment authorization, denied entry) return a safe
+   completion: general info + "talk to your DSO" + how to reach them.
+5. **Chat UI** — simple panel in the dashboard, suggested starter questions,
+   disclaimer visible, conversation not persisted by default (privacy).
+6. **Eval set in CI** — 50+ questions with known-correct answers (date math,
+   refusal cases, escalation cases, guidance accuracy), run on every push;
+   pass rate published honestly in README, failures block merge. *(2 sessions:
+   dataset, then CI wiring + reporting.)*
+
+**Definition of done:** a student can ask "am I okay to travel in March?"
+and get an answer computed from their actual travel-signature date; the
+agent refuses a pasted passport number; eval suite runs in CI with a real,
+published pass rate; WALKTHROUGH explains every guardrail.
+
+**Bullet it earns:**
+> "Added an assistant students can ask 'am I okay to travel in March?' — it
+> checks their real dates, explains the answer in plain English, and refuses
+> document numbers; [measure] eval questions run in CI at [measure]% pass."
+
+## Phase B — Reminders that actually reach students
+
+*Goal: a reminder inside an app nobody opened protects nobody. Delivery is
+the product.*
+
+Features:
+1. **Email delivery** — implement `EmailNotifier` against a real provider
+   (SMTP or transactional API, credentials via env, never in repo);
+   retry with backoff, mark `sent` only on provider acceptance, bounce
+   handling noted. Tests mock the provider; a live send is verified manually
+   to Lleyton's own inbox before calling it done.
+2. **Scheduler** — the outbox worker runs on a schedule (cron/worker
+   process), timezone-aware per user, idempotent (no double-sends after a
+   restart — already the outbox contract, now proven under the scheduler).
+3. **Redis-backed queue** — reminder sending moves off the request path;
+   a slow provider never delays the app. (JD evidence: Redis/async in
+   backend postings.)
+4. **Reminder preferences that respect students** — channel choice, quiet
+   hours, snooze/acknowledge ("I renewed it" updates the date and stops
+   the nagging), escalation tone as expiry nears.
+5. **WhatsApp channel — design first, build when approved.** Design doc:
+   Twilio vs Meta WhatsApp Cloud API, opt-in flow (saved contact, explicit
+   consent), template-message rules for proactive reminders (24-hour window,
+   approved templates), per-message cost at pilot scale. *Honest blockers:*
+   a WhatsApp Business number, Meta/Twilio account verification, and
+   template approval are account/approval steps only Lleyton can complete;
+   the code interface (`WhatsAppNotifier` behind the same `Notifier`
+   protocol) can be built and tested with mocks before that.
+
+**Definition of done:** a due reminder arrives in a real inbox on schedule,
+exactly once, with a working acknowledge/renew flow; WhatsApp design doc
+committed with costs and approval steps named.
+
+**Bullet it earns:**
+> "Reminders now reach students by email on schedule — with retries and a
+> background queue so sending never slows the app — and students can confirm
+> a renewal in one tap to stop further alerts."
+
+## Phase C — Live deployment
+
+*Goal: a real URL a student (or recruiter) can open. Until this ships,
+StayValid is a demo; after it, it's a product.*
+
+Features:
+1. **Docker Compose full stack** — backend, frontend, Postgres, Redis;
+   one command locally, same images in production. SQLite→Postgres via the
+   existing SQLAlchemy layer; migration path documented and tested.
+2. **Hosted deployment** — a small cloud host (GCP or equivalent) with
+   HTTPS, env-managed secrets, health endpoint wired to uptime checks,
+   structured logs. Domain optional; a stable URL is not.
+3. **Backups + restore drill** — automated DB backups and one documented,
+   actually-performed restore. A dates database is small; losing it still
+   breaks trust.
+4. **Trust pages** — privacy policy (dates-not-documents in plain English),
+   terms, and the DSO disclaimer as first-class pages, linked from signup.
+5. **Account deletion + data export** — a student can download everything
+   StayValid holds about them (it should fit on one page — that's the point)
+   and delete their account completely.
+6. **Production hardening** — password reset flow, session revocation,
+   rate limiting on auth/agent endpoints, dependency updates in CI.
+   (Closes the README's named limitations.)
+
+**Definition of done:** public HTTPS URL, demo account works on it, backups
+restore-tested, privacy/terms live, delete/export verified end to end,
+README links the live demo.
+
+**Bullet it earns:**
+> "Deployed StayValid live with HTTPS, automated backups, and account
+> export/deletion, so students can use it for real and leave with their data
+> at any time."
+
+## Phase D — Product polish
+
+*Goal: it should feel calm and obvious to a stressed student on a phone.*
+
+Features:
+1. **Onboarding flow** — guided first-run: "add your three most important
+   dates" with per-type explanations of where to find each date on the
+   document (without ever asking for the document itself).
+2. **Mobile-first UI pass** — the dashboard and chat designed phone-first;
+   large touch targets, works on a cheap Android over campus Wi-Fi.
+3. **PWA** — installable, offline view of your dates, push-notification
+   groundwork (web push where supported).
+4. **Accessibility** — keyboard navigation, labels, contrast; automated axe
+   check in CI. (JD evidence: frontend quality bar.)
+5. **E2E tests** — Playwright flows a student actually takes: sign up →
+   add dates → see urgency → ask agent → export calendar. In CI.
+6. **Empty/error states** — every screen answers "what do I do next?";
+   no dead ends, no raw error text.
+
+**Definition of done:** a new student on a phone goes from signup to three
+tracked dates with reminders set, unassisted; axe clean; E2E suite green in CI.
+
+**Bullet it earns:**
+> "Polished the app phone-first with guided onboarding, offline access, and
+> accessibility checks, covered by end-to-end tests that click through the
+> real student journey."
+
+## Phase E — Pilot readiness (ASA first)
+
+*Goal: earn trust in public stages, with real students, before any wider
+launch. This is the In The Know rollout discipline applied to StayValid.*
+
+Features / work:
+1. **Pilot plan** — ~20 ASA students, recruited in person; manual onboarding
+   help from Lleyton; a named feedback channel; explicit consent and
+   privacy explanation in plain English before anyone adds a date.
+2. **Feedback loop** — in-app feedback button, weekly review of what
+   confused people, fixes shipped through the daily builds; a public
+   changelog students can see.
+3. **Honest metrics** — define before launch, report only what's measured:
+   students onboarded [measure], dates tracked [measure], reminders
+   delivered [measure], renewals confirmed before expiry [measure],
+   agent questions answered / escalated [measure]. No vanity numbers, ever.
+4. **Support + disclaimer review** — what happens when a student is scared
+   or in trouble: response templates, DSO referral path, and a review of
+   all guidance/disclaimer copy (ideally read by the campus international
+   office — ask, don't assume endorsement).
+5. **Safety review gate** — before pilot invites go out: privacy tests
+   green, eval pass rate reviewed, backup restore re-verified, deletion
+   flow re-tested. Written checklist, signed off in BUILD-LOG.
+
+**Definition of done:** [measure] real students using it through at least
+one full reminder cycle, feedback collected and acted on, metrics recorded
+honestly in README/WALKTHROUGH.
+
+**Bullet it earns:**
+> "Piloted StayValid with [measure] international students at Grambling,
+> delivering [measure] expiry reminders and confirming [measure] renewals
+> before deadlines, with feedback shipped weekly."
+
+## Phase F — Awareness engine (merge with In The Know)
+
+*Goal: StayValid stops being only a tracker and becomes the information
+companion Lleyton envisioned — proactive, plain-English, WhatsApp-first.*
+
+Features:
+1. **My Week digest** — a weekly message: your dates this week, one thing
+   to do, one deadline on the horizon. Generated from deterministic date
+   logic; the LLM only phrases it.
+2. **Myth vs. Fact cards** — short, sourced corrections to common
+   international-student misconceptions; each card cites a trusted source
+   (Study in the States, USCIS, campus international office) and is
+   reviewed before it ever sends.
+3. **Policy translator** — paste a dense DSO/university email, get a
+   plain-English summary with dates and actions extracted; original text
+   never stored, summary clearly labeled as a summary.
+4. **The Vault** — a curated directory of hidden campus resources (emergency
+   funds, food pantry, legal aid clinics, textbook help), verified with the
+   offices that run them, kept current on a review cadence.
+5. **Grounded Q&A (RAG)** — agent answers policy questions only from an
+   indexed set of trusted sources with citations; weak retrieval →
+   "I don't know, ask your DSO." Eval set extended to cover it before launch.
+
+**Definition of done:** digest sending weekly to pilot students, first
+[measure] myth-vs-fact cards reviewed and shipped, translator and Vault
+live, RAG answers cite sources and pass the extended eval set.
+
+**Bullet it earns:**
+> "Grew StayValid into a weekly awareness companion — plain-English digests,
+> myth-vs-fact cards, and a policy translator — answering only from trusted,
+> cited sources."
+
+---
+
+## Risks & guardrails
+
+- **Immigration-advice boundary.** The line between general information and
+  case-specific advice is where harm happens. Mitigations: generic guidance
+  only, DSO disclaimer on every guidance surface, escalation triggers in
+  the agent, eval cases that test the boundary, human review of all
+  awareness content before it sends.
+- **Privacy.** Dates-not-documents is the moat and the promise. Any feature
+  that wants more personal data (chat history, WhatsApp numbers, analytics)
+  must justify itself against that promise, minimize, and offer deletion.
+  A WhatsApp number is itself sensitive — store only with explicit consent.
+- **WhatsApp policy.** Proactive messages need approved templates and
+  opt-in; account verification and template approval take real time and
+  can be rejected. Design for it (Phase B), don't promise launch dates on it.
+- **Cost.** LLM calls, email/WhatsApp messaging, and hosting are small at
+  pilot scale but not zero. Track cost per student per month [measure];
+  rate-limit the agent; cache guidance answers. No feature ships that
+  Lleyton can't afford to keep running for the pilot.
+- **F-1/CPT considerations.** Building and piloting StayValid as a student
+  project is one thing; charging money, forming a business, or taking
+  outside investment is another and can affect F-1 status. **Flag for a DSO
+  check before any monetization or formalization** — this roadmap does not
+  give legal advice, and neither does StayValid.
+- **Trust.** One wrong date or one leaked detail ends the pilot. Hence:
+  deterministic math, evals in CI, backups restore-tested, safety gate
+  before invites, honest metrics only.
+
+## Build weighting
+
+StayValid is the flagship: **daily builds run ~2:1 StayValid : RelayPost**
+until the Phase C live demo is up, then rebalance by JD value. Within
+StayValid, phases run in order A → F; a phase's definition of done must be
+met before the next phase's features start (small fixes/polish excepted).
+Each session: one feature, tests green, README/demo/bank updated, commit,
+BUILD-LOG entry naming the phase and session.
+
+## First five build sessions (queued)
+
+1. **A1 — Agent tool API:** typed tools over documents/status/guidance
+   services + unit tests (no LLM yet).
+2. **A2 — Chat endpoint:** tool-calling loop + guardrail system prompt +
+   document-number refusal detector, with tests.
+3. **A3 — DSO escalation + chat UI panel** with starter questions and
+   visible disclaimer.
+4. **A4 — Eval dataset:** 50+ questions with known answers (date math,
+   refusal, escalation, guidance), runner script.
+5. **A5 — Evals in CI:** pass-rate reporting, README publishes the honest
+   number, failures block merge.
+
+Then Phase B: email notifier → scheduler → Redis queue → preferences →
+WhatsApp design doc.
