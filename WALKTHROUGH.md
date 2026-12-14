@@ -23,7 +23,13 @@ Three layers, each with one job:
    (default 90/60/30/14/7/1 days). A worker flips pending → due when the
    date arrives, sends through a notifier, then marks sent. Sent rows are
    history and are never touched again.
-3. **Privacy boundary** (`models.py` + `schemas.py`) — the schema has no
+3. **Agent tools** (`services/agent_tools.py`) — five typed tools with
+   JSON-schema specs over the same services, built before any LLM. The
+   rule: deterministic code does the math, the model only explains.
+   Arguments are untrusted input (unknown fields rejected, so a
+   document number can't be smuggled in), ownership is enforced per
+   tool, and the one write tool needs explicit student confirmation.
+4. **Privacy boundary** (`models.py` + `schemas.py`) — the schema has no
    identifier columns, the API forbids unknown fields (so `passport_number`
    in a request is a 422), and notes reject 7+ digit runs.
 
@@ -123,6 +129,15 @@ ARCHITECTURE.md has a feature recipe: pure logic + tests first, then
 schema, router, frontend call, docs. New delivery channels implement a
 one-method Notifier interface without touching scheduling.
 
+**"Where's the AI agent?"**
+Deliberately not wired to a model yet. I built the tool layer first —
+typed tools, strict argument validation, confirmation-gated writes —
+with tests pinning the exact answers (e.g. a travel signature expiring
+Mar 1 is `expired`, -14 days, as of Mar 15). When the chat endpoint
+lands, the model phrases these computed results; it never calculates a
+deadline or invents a rule. The eval set is the next roadmap step, so
+the agent ships with proof, not vibes.
+
 **"What did you deliberately not build?"**
 Real email delivery, password reset, document uploads (by design — never),
 and case-specific immigration advice (by design — guidance is generic with a
@@ -130,7 +145,8 @@ DSO disclaimer). Each is listed in the README limitations.
 
 ## Numbers you can safely cite
 
-- 36 backend tests passing (auth + session rotation/reuse detection,
+- 45 backend tests passing (auth + session rotation/reuse detection,
+  agent-tool validation/ownership/confirmation guardrails,
   CRUD + ownership isolation, status boundaries, leap-year/month-clamping,
   reminder lifecycle + idempotent worker, iCal output/escaping, privacy
   schema/API enforcement, security regressions from the 2026-12-14 audit)

@@ -73,6 +73,28 @@ to matter and plain-language guidance on where renewal actually happens.
   calendar
 - **Demo account** — one click, sample dates spanning every status level,
   refreshed relative to today so it never goes stale
+- **Agent tool API** (Phase A, step 1) — five typed tools
+  (`get_documents`, `days_until_expiry`, `get_reminder_schedule`,
+  `get_renewal_guidance`, `add_document_date`) with JSON-schema specs,
+  built before any LLM is wired in. Deterministic code computes every
+  day count and status; a future chat layer only explains the results.
+  Tool arguments are validated as untrusted input (unknown arguments —
+  including anything document-number-shaped — are rejected), and the
+  one write tool requires explicit student confirmation. Real output
+  for "will my travel signature still be valid on 2027-03-15?":
+
+  ```json
+  {
+    "as_of": "2027-03-15",
+    "results": [{
+      "document_type": "travel_signature",
+      "expiry_date": "2027-03-01",
+      "days_remaining": -14,
+      "status": "expired",
+      "valid_on_as_of": false
+    }]
+  }
+  ```
 
 ## Architecture
 
@@ -106,8 +128,8 @@ flowchart LR
 ```
 
 Backend layout: `routers/` (HTTP), `services/` (status engine, reminder
-scheduling/worker, sessions, iCal generation, guidance content, notifiers,
-demo seed), `models.py` (schema), `schemas.py` (validation, including the
+scheduling/worker, agent tools, sessions, iCal generation, guidance
+content, notifiers, demo seed), `models.py` (schema), `schemas.py` (validation, including the
 privacy rules). The status engine and reminder scheduling are pure
 functions with no I/O, which is what makes the edge cases — leap years,
 month-end clamping, status boundaries — cheap to test exhaustively.
@@ -189,6 +211,9 @@ cookies + HSTS.
 
 ## Limitations (honest list)
 
+- No chat/agent UI yet — the tool API above is Phase A step 1; the chat
+  endpoint, document-number refusal in chat, and the eval set are the
+  next roadmap steps. Nothing calls an LLM today.
 - No real email/push delivery yet — console notifier + iCal export cover
   the demo; production needs an email provider and a scheduler.
 - No password reset flow or MFA yet (ROADMAP Phase C).
@@ -202,7 +227,7 @@ cookies + HSTS.
 ## Tests
 
 ```bash
-cd backend && python -m pytest -q   # 36 tests: auth, CRUD, status edges, reminders, iCal, privacy, security regressions
+cd backend && python -m pytest -q   # 45 tests: auth, CRUD, status edges, reminders, iCal, privacy, security regressions, agent tools
 cd frontend && npm run build        # typecheck + production build
 ```
 

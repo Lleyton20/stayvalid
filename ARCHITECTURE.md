@@ -71,6 +71,7 @@ Backend (`backend/app/`):
 | `services/sessions.py` | Refresh-token issue/rotate/revoke, logout-everywhere | config, models, security |
 | `services/ical.py` | RFC 5545 export with escaping/injection defenses | models, reminders |
 | `services/guidance.py` | Generic renewal guidance content + disclaimer | — |
+| `services/agent_tools.py` | Typed agent tools + specs; deterministic math, untrusted-argument validation, confirmation-gated writes | models, status, reminders, guidance |
 | `services/notifier.py` | One-method delivery interface + implementations | — |
 | `services/demo.py` | Demo account seed (sample dates, refreshed daily) | models, security, reminders |
 
