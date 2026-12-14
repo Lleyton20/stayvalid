@@ -69,24 +69,68 @@ export const DOCUMENT_LABELS: Record<DocumentType, string> = {
 };
 
 const BASE = import.meta.env.VITE_API_URL ?? "/api";
-const TOKEN_KEY = "stayvalid_token";
+
+/**
+ * Session handling: the access token (30 minutes) lives in memory
+ * only — never localStorage, where any XSS could steal a long-lived
+ * credential. The refresh token is an httpOnly cookie the JS cannot
+ * read; on reload or a 401 we silently rotate it via /auth/refresh.
+ */
+let accessToken: string | null = null;
 
 export const tokenStore = {
-  get: () => localStorage.getItem(TOKEN_KEY),
-  set: (token: string) => localStorage.setItem(TOKEN_KEY, token),
-  clear: () => localStorage.removeItem(TOKEN_KEY),
+  get: () => accessToken,
+  set: (token: string) => {
+    accessToken = token;
+  },
+  clear: () => {
+    accessToken = null;
+  },
 };
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+let refreshInFlight: Promise<boolean> | null = null;
+
+export function refreshSession(): Promise<boolean> {
+  refreshInFlight ??= (async () => {
+    try {
+      const response = await fetch(`${BASE}/auth/refresh`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "X-StayValid-Client": "web" },
+      });
+      if (!response.ok) return false;
+      const body = (await response.json()) as TokenResponse;
+      accessToken = body.access_token;
+      return true;
+    } catch {
+      return false;
+    } finally {
+      refreshInFlight = null;
+    }
+  })();
+  return refreshInFlight;
+}
+
+async function request<T>(
+  path: string,
+  init: RequestInit = {},
+  retry = true,
+): Promise<T> {
   const token = tokenStore.get();
   const response = await fetch(`${BASE}${path}`, {
     ...init,
+    credentials: "include",
     headers: {
       "Content-Type": "application/json",
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...init.headers,
     },
   });
+  // Access token expired mid-session: rotate the refresh cookie once
+  // and replay the request. Auth endpoints themselves never retry.
+  if (response.status === 401 && retry && !path.startsWith("/auth/")) {
+    if (await refreshSession()) return request<T>(path, init, false);
+  }
   if (!response.ok) {
     let detail = `Request failed (${response.status})`;
     try {
@@ -121,6 +165,27 @@ export const api = {
       body: JSON.stringify({ email, password }),
     }),
   demo: () => request<TokenResponse>("/auth/demo", { method: "POST" }),
+  async logout(): Promise<void> {
+    try {
+      await fetch(`${BASE}/auth/logout`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "X-StayValid-Client": "web" },
+      });
+    } finally {
+      tokenStore.clear();
+    }
+  },
+  /** On app load: restore a session from the refresh cookie, if any. */
+  async bootstrap(): Promise<User | null> {
+    if (!(await refreshSession())) return null;
+    try {
+      return await api.me();
+    } catch {
+      tokenStore.clear();
+      return null;
+    }
+  },
   me: () => request<User>("/auth/me"),
   dashboard: () => request<Dashboard>("/dashboard"),
   createDocument: (input: DocumentInput) =>

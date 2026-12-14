@@ -4,7 +4,6 @@ import DocumentCard from "./components/DocumentCard";
 import DocumentForm from "./components/DocumentForm";
 import {
   api,
-  tokenStore,
   type Dashboard,
   type DocumentInput,
   type DocumentType,
@@ -32,17 +31,14 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (!tokenStore.get()) {
-      setLoading(false);
-      return;
-    }
     api
-      .me()
+      .bootstrap()
       .then(async (me) => {
-        setUser(me);
-        await refresh();
+        if (me) {
+          setUser(me);
+          await refresh();
+        }
       })
-      .catch(() => tokenStore.clear())
       .finally(() => setLoading(false));
   }, [refresh]);
 
@@ -51,8 +47,8 @@ export default function App() {
     await refresh();
   }
 
-  function logout() {
-    tokenStore.clear();
+  async function logout() {
+    await api.logout();
     setUser(null);
     setDashboard(null);
   }
