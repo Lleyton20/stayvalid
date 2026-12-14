@@ -45,21 +45,25 @@ def regenerate_reminders(db: Session, document: Document, today: date) -> None:
         )
 
 
-def refresh_due(db: Session, today: date) -> int:
+def refresh_due(db: Session, today: date, user_id: int | None = None) -> int:
     """Flip pending reminders whose date has arrived to due."""
-    rows = db.scalars(
-        select(Reminder).where(
-            Reminder.status == ReminderStatus.pending.value,
-            Reminder.remind_on <= today,
-        )
-    ).all()
+    query = select(Reminder).where(
+        Reminder.status == ReminderStatus.pending.value,
+        Reminder.remind_on <= today,
+    )
+    if user_id is not None:
+        query = query.where(Reminder.user_id == user_id)
+    rows = db.scalars(query).all()
     for row in rows:
         row.status = ReminderStatus.due.value
     return len(rows)
 
 
 def process_due_reminders(
-    db: Session, today: date, notifier: Notifier | None = None
+    db: Session,
+    today: date,
+    notifier: Notifier | None = None,
+    user_id: int | None = None,
 ) -> int:
     """Send every due reminder through the notifier; mark sent after.
 
@@ -67,12 +71,15 @@ def process_due_reminders(
     sent rows are never re-sent.
     """
     notifier = notifier or ConsoleNotifier()
-    refresh_due(db, today)
-    rows = db.scalars(
+    refresh_due(db, today, user_id=user_id)
+    query = (
         select(Reminder)
         .where(Reminder.status == ReminderStatus.due.value)
         .order_by(Reminder.remind_on)
-    ).all()
+    )
+    if user_id is not None:
+        query = query.where(Reminder.user_id == user_id)
+    rows = db.scalars(query).all()
     sent = 0
     for row in rows:
         document = db.get(Document, row.document_id)

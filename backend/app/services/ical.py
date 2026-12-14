@@ -11,6 +11,9 @@ from .reminders import schedule_for
 
 
 def _escape(text: str) -> str:
+    # Strip CR and other control characters first: a label containing
+    # CRLF must never be able to inject extra calendar events.
+    text = "".join(ch for ch in text if ch == "\n" or ord(ch) >= 0x20)
     return (
         text.replace("\\", "\\\\")
         .replace(";", "\\;")

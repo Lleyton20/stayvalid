@@ -64,6 +64,11 @@ def update_reminder_settings(
 def process_reminders(
     user: User = Depends(current_user), db: Session = Depends(get_db)
 ) -> dict:
-    """Run the outbox worker (in production: a scheduled job)."""
-    sent = process_due_reminders(db, date.today())
+    """Run the outbox worker for the caller's own reminders only.
+
+    In production a scheduled job runs the global worker; this endpoint
+    exists for the demo and must never let one user trigger (or count)
+    another user's reminders.
+    """
+    sent = process_due_reminders(db, date.today(), user_id=user.id)
     return {"sent": sent}

@@ -21,8 +21,10 @@ class ConsoleNotifier:
     """Logs reminders. The honest default for local/demo use."""
 
     def notify(self, *, to_email: str, subject: str, body: str) -> None:
-        logger.info("REMINDER to=%s subject=%r body=%r", to_email, subject, body)
-        print(f"[StayValid reminder] to={to_email} — {subject}: {body}")
+        # Log that a reminder fired, never who it was for or its
+        # contents — logs get copied to places the database never goes.
+        logger.info("reminder dispatched via console notifier")
+        print(f"[StayValid reminder] {subject}")
 
 
 class EmailNotifier:

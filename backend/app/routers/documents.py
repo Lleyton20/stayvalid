@@ -13,6 +13,8 @@ from ..services.status import compute_status, days_remaining
 
 router = APIRouter(tags=["documents"])
 
+MAX_DOCUMENTS_PER_USER = 100
+
 
 def to_out(doc: Document, today: date) -> DocumentOut:
     upcoming = [
@@ -78,6 +80,14 @@ def create_document(
     db: Session = Depends(get_db),
 ) -> DocumentOut:
     today = date.today()
+    existing = db.scalars(
+        select(Document).where(Document.user_id == user.id)
+    ).all()
+    if len(existing) >= MAX_DOCUMENTS_PER_USER:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            "Document limit reached for this account.",
+        )
     doc = Document(
         user_id=user.id,
         type=payload.type.value,
