@@ -1,11 +1,31 @@
 # StayValid
 
+[![CI](https://github.com/Lleyton20/stayvalid/actions/workflows/ci.yml/badge.svg)](https://github.com/Lleyton20/stayvalid/actions/workflows/ci.yml)
+
 **Never lose status over a missed date.**
 
 StayValid is a document-expiry tracker for international students. It tracks
 the dates that quietly decide an F-1 student's life — passport expiry, I-20
 program end date, travel signature, EAD card, visa, state ID — and reminds
 you at 90 / 60 / 30 / 14 / 7 / 1 days out, while there is still time to act.
+Full-stack: FastAPI + SQLite backend, React + Vite + TypeScript frontend.
+
+## Demo
+
+The demo account ships with six tracked dates spanning every status level,
+refreshed relative to today so it never goes stale. Dashboard, sorted by
+urgency:
+
+![StayValid dashboard — status summary and urgency-sorted document dates](docs/dashboard.png)
+
+Sign-in makes the privacy promise up front, and the demo is one click —
+no account creation needed to look around:
+
+![StayValid sign-in — "Dates, not documents" with one-click demo account](docs/login.png)
+
+Try it yourself in about two minutes: follow the [Quickstart](#quickstart)
+below, open http://localhost:5173, and click **"Try the demo account"**
+(or log in as `demo@stayvalid.app` / `demo-password-123`).
 
 ## Dates, not documents
 
@@ -165,7 +185,7 @@ Configuration is via environment variables; see `.env.example`
 ## Tests
 
 ```bash
-cd backend && python -m pytest -q   # auth, CRUD, status edges, reminders, iCal, privacy
+cd backend && python -m pytest -q   # 21 tests: auth, CRUD, status edges, reminders, iCal, privacy
 cd frontend && npm run build        # typecheck + production build
 ```
 
