@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import AgentChat from "./components/AgentChat";
 import AuthForm from "./components/AuthForm";
 import DocumentCard from "./components/DocumentCard";
 import DocumentForm from "./components/DocumentForm";
@@ -177,6 +178,8 @@ export default function App() {
           ))}
         </div>
       </section>
+
+      <AgentChat />
 
       {guidance && (
         <section className="guidance-panel" aria-label="Renewal guidance">

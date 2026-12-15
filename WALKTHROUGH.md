@@ -31,7 +31,15 @@ Three layers, each with one job:
    chooses a tool and phrases its computed result, behind the planner
    protocol an LLM will later implement under the guardrail system
    prompt. That honesty is deliberate: the safety layer is proven
-   before a model is trusted inside it.
+   before a model is trusted inside it. The dashboard panel
+   (`components/AgentChat.tsx`) keeps the conversation in component
+   memory only — no localStorage, no cookie, nothing sent anywhere but
+   the chat endpoint — shows starter questions that each map to a real
+   planner intent, labels a fired guardrail in plain English, names
+   the tool behind each answer, and keeps the DSO disclaimer visible.
+   Its pure logic (`lib/chat.ts`: send guard mirroring the backend's
+   1000-character limit, guardrail labels, message handling) is
+   unit-tested with Vitest — the frontend's first test suite.
 4. **Agent tools** (`services/agent_tools.py`) — five typed tools with
    JSON-schema specs over the same services, built before any LLM. The
    rule: deterministic code does the math, the model only explains.
@@ -139,15 +147,17 @@ schema, router, frontend call, docs. New delivery channels implement a
 one-method Notifier interface without touching scheduling.
 
 **"Where's the AI agent?"**
-Deliberately not wired to a model yet — and the chat endpoint says so.
-I built the tool layer first, then the guarded chat endpoint around it:
-document-number refusal and DSO escalation run in code before any
-planner, and a deterministic router phrases tool-computed results
-(e.g. a travel signature expiring Mar 1 is `expired`, -14 days, as of
-Mar 15). An LLM planner later implements the same protocol under the
-guardrail system prompt; it will phrase computed results, never
-calculate a deadline or invent a rule. The eval set is the next
-roadmap step, so the agent ships with proof, not vibes.
+Deliberately not wired to a model yet — and the chat panel says so.
+I built the tool layer first, then the guarded chat endpoint around it,
+then the dashboard panel students actually use: document-number refusal
+and DSO escalation run in code before any planner, and a deterministic
+router phrases tool-computed results (e.g. a travel signature expiring
+Mar 1 is `expired`, -14 days, as of Mar 15). The panel stores nothing —
+the conversation is component state, cleared on demand or on logout.
+An LLM planner later implements the same protocol under the guardrail
+system prompt; it will phrase computed results, never calculate a
+deadline or invent a rule. The eval set is the next roadmap step, so
+the agent ships with proof, not vibes.
 
 **"What did you deliberately not build?"**
 Real email delivery, password reset, document uploads (by design — never),
@@ -162,9 +172,13 @@ DSO disclaimer). Each is listed in the README limitations.
   CRUD + ownership isolation, status boundaries, leap-year/month-clamping,
   reminder lifecycle + idempotent worker, iCal output/escaping, privacy
   schema/API enforcement, security regressions from the 2026-12-14 audit)
+- 11 frontend tests passing (Vitest: chat starter questions cover each
+  planner intent and never request a document number, send guard mirrors
+  the backend's 1000-character limit, guardrail labels, immutable
+  message handling)
 - 7 document types, 4 status levels, 12 configurable reminder offsets
 - Frontend typechecks strict and builds; CI runs backend tests, frontend
-  build, and pip-audit/npm-audit dependency scans on every push
+  tests + build, and pip-audit/npm-audit dependency scans on every push
 - Demo: 6 sample documents spanning all 4 statuses, one click, no signup
 
 Do not claim users, downloads, or impact metrics — none exist yet. The

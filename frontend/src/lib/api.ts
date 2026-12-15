@@ -50,6 +50,13 @@ export interface Reminder {
   status: "pending" | "due" | "sent" | "cancelled";
 }
 
+export interface AgentChatResponse {
+  reply: string;
+  tools_used: string[];
+  guardrail: string | null;
+  disclaimer: string;
+}
+
 export interface Guidance {
   type: string;
   title: string;
@@ -207,6 +214,13 @@ export const api = {
       body: JSON.stringify({ offsets }),
     }),
   guidance: (type: DocumentType) => request<Guidance>(`/guidance/${type}`),
+  /** Guarded agent chat (Phase A). The backend never persists messages;
+   * the panel keeps them in component memory only. */
+  agentChat: (message: string) =>
+    request<AgentChatResponse>("/agent/chat", {
+      method: "POST",
+      body: JSON.stringify({ message }),
+    }),
   async downloadIcal(): Promise<void> {
     const token = tokenStore.get();
     const response = await fetch(`${BASE}/export/ical`, {

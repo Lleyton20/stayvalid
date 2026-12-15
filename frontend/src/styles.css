@@ -34,7 +34,7 @@ h1 { margin: 0; font-size: 2rem; letter-spacing: -0.02em; }
 h2 { margin: 0 0 0.75rem; }
 .tagline { color: #52607a; margin: 0.35rem 0 0; }
 
-.auth-card, .document-form, .guidance-panel {
+.auth-card, .document-form, .guidance-panel, .chat-panel {
   background: #fff;
   border: 1px solid #dbe2ef;
   border-radius: 16px;
@@ -132,6 +132,37 @@ button.link.danger { color: #b3261e; }
 .badge-expiring_soon { background: #fdf0d2; color: #7a5500; }
 .badge-urgent { background: #ffe4d1; color: #8a3a00; }
 .badge-expired { background: #fbdeda; color: #8c1d18; }
+
+.chat-panel { display: grid; gap: 1rem; }
+.chat-starters { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+button.starter-chip {
+  background: #eef4ff;
+  color: #2456c8;
+  border: 1px solid #b9c9ec;
+  border-radius: 999px;
+  padding: 0.45rem 0.85rem;
+  font-weight: 500;
+  font-size: 0.9rem;
+}
+.chat-log { display: grid; gap: 0.75rem; }
+.chat-message {
+  border-radius: 12px;
+  padding: 0.75rem 1rem;
+  max-width: 85%;
+}
+.chat-message.chat-user {
+  background: #2456c8;
+  color: #fff;
+  justify-self: end;
+}
+.chat-message.chat-assistant {
+  background: #f4f6fb;
+  border: 1px solid #dbe2ef;
+  justify-self: start;
+}
+.chat-text { margin: 0; white-space: pre-line; }
+.chat-guardrail { margin: 0.5rem 0 0; font-size: 0.85rem; font-weight: 700; color: #8a3a00; }
+.chat-tools { margin: 0.5rem 0 0; font-size: 0.8rem; color: #52607a; }
 
 .offset-grid { display: flex; flex-wrap: wrap; gap: 0.9rem; margin-bottom: 1rem; }
 .reminder-list { padding-left: 1.2rem; color: #33415e; }

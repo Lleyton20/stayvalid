@@ -1,6 +1,6 @@
 # StayValid Roadmap — from tracker to trusted companion
 
-**Owner:** Lleyton Magama · **Written:** 2026-12-14 · **Status:** Phase A in progress (steps 1–2 shipped 2026-12-14)
+**Owner:** Lleyton Magama · **Written:** 2026-12-14 · **Status:** Phase A in progress (steps 1–5 shipped 2026-12-14; eval set is step 6, next)
 **User direction (2026-12-14):** "I want the stay valid project to end up being a great app actually so I want it to be strong enough bullets and time."
 **How this file is used:** the daily-build job executes from here, one small
 feature per session (~5h drifting interval), logging each session in
@@ -50,8 +50,9 @@ export, one-click demo account, README with real screenshots, CI with
 dependency scanning. 36 backend tests. A 2026-12-14 security audit +
 hardening pass and ARCHITECTURE.md/SECURITY.md (module boundaries, threat
 model, scaling path 100 → 10,000 students) are done ahead of Phase C.
-Agent tool API + guarded chat endpoint shipped 2026-12-14
-(51 backend tests). Not yet: chat UI/evals, real reminder delivery, deployment, real users.
+Agent tool API + guarded chat endpoint + dashboard chat panel shipped
+2026-12-14 (51 backend tests, 11 frontend tests). Not yet: eval set,
+real reminder delivery, deployment, real users.
 
 ---
 
@@ -75,8 +76,12 @@ Features, in build order (each ≈ one daily session unless noted):
 4. ✅ **DSO escalation path** (shipped 2026-12-14) — reinstatement,
    status violation, denied entry, unauthorized employment etc. return
    a safe completion pointing at the DSO instead of an answer.
-5. **Chat UI** — simple panel in the dashboard, suggested starter questions,
-   disclaimer visible, conversation not persisted by default (privacy).
+5. ✅ **Chat UI** (shipped 2026-12-14) — "Ask about your dates" panel in
+   the dashboard: starter questions mapped to real planner intents,
+   guardrail labels + tool attribution on replies, disclaimer always
+   visible, conversation in component memory only (never persisted),
+   one-click clear. Pure panel logic unit-tested (Vitest, 11 tests) —
+   the frontend's first test suite, now in CI.
 6. **Eval set in CI** — 50+ questions with known-correct answers (date math,
    refusal cases, escalation cases, guidance accuracy), run on every push;
    pass rate published honestly in README, failures block merge. *(2 sessions:

@@ -1,1 +1,1 @@
-{"root":["./src/App.tsx","./src/main.tsx","./src/vite-env.d.ts","./src/components/AuthForm.tsx","./src/components/DocumentCard.tsx","./src/components/DocumentForm.tsx","./src/lib/api.ts","./vite.config.ts"],"version":"5.9.3"}
+{"root":["./src/App.tsx","./src/main.tsx","./src/vite-env.d.ts","./src/components/AgentChat.tsx","./src/components/AuthForm.tsx","./src/components/DocumentCard.tsx","./src/components/DocumentForm.tsx","./src/lib/api.ts","./src/lib/chat.test.ts","./src/lib/chat.ts","./vite.config.ts"],"version":"5.9.3"}

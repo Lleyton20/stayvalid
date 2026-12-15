@@ -73,7 +73,7 @@ to matter and plain-language guidance on where renewal actually happens.
   calendar
 - **Demo account** — one click, sample dates spanning every status level,
   refreshed relative to today so it never goes stale
-- **Agent chat** (`POST /agent/chat`, Phase A steps 1–2) — ask "will my
+- **Agent chat** (`POST /agent/chat`, Phase A steps 1–2 + 5) — ask "will my
   travel signature still be valid on 2027-03-15?" and get an answer
   computed by the tool layer, never guessed. Guardrails run in code
   before any planner: pasted document numbers are refused (never stored,
@@ -92,6 +92,25 @@ to matter and plain-language guidance on where renewal actually happens.
     "guardrail": null
   }
   ```
+- **Chat panel** (Phase A step 5) — the dashboard's "Ask about your
+  dates" panel puts the guarded agent one click from the dates it
+  answers about: suggested starter questions (travel-date check, expiry
+  question, reminders, renewal guidance, tracked-dates overview — each
+  maps to an intent the planner really handles), plain-English labels
+  when a guardrail fires, the tool behind each answer shown under the
+  reply, and the DSO disclaimer always visible. Privacy matches the
+  backend contract: the conversation lives only in the panel's memory —
+  never localStorage, never a cookie, never the server — and "Clear
+  conversation" drops it immediately. Real exchange from the demo
+  account (dates are relative to the day it was captured):
+
+  > **Student:** Will my travel signature still be valid on March 15, 2027?
+  > **StayValid:** Your travel signature expires 2026-12-11, so on 2027-03-15 it is no longer valid (-94 days remaining, status: expired).
+  > *Checked with: days_until_expiry*
+  >
+  > **Student:** my passport number is A12345678
+  > **StayValid:** I can't accept document numbers — please don't share your passport, SEVIS, or other document numbers here. StayValid stores dates, not documents, so that number was not saved. Ask me about expiry dates instead.
+  > *Document number refused — not stored*
 - **Agent tool API** (Phase A, step 1) — five typed tools
   (`get_documents`, `days_until_expiry`, `get_reminder_schedule`,
   `get_renewal_guidance`, `add_document_date`) with JSON-schema specs,
@@ -207,6 +226,7 @@ cookies + HSTS.
 | POST | `/reminders/process` | ✓ | Run the outbox worker for your reminders (cron in production) |
 | GET | `/export/ical` | ✓ | Download `.ics` of expiry + reminder dates |
 | GET | `/guidance/{type}` | – | Generic renewal guidance + disclaimer |
+| POST | `/agent/chat` | ✓ | Guarded agent chat (rate-limited, not persisted) |
 | GET | `/health` | – | Health check |
 
 ## Design decisions & tradeoffs
@@ -230,9 +250,9 @@ cookies + HSTS.
 
 ## Limitations (honest list)
 
-- No chat UI or LLM planner yet — `POST /agent/chat` ships with a
-  deterministic planner, document-number refusal, and DSO escalation
-  (Phase A step 2); the dashboard chat panel and the eval set are next.
+- No LLM planner yet — the dashboard chat panel (Phase A step 5) talks
+  to `POST /agent/chat` with its deterministic planner, document-number
+  refusal, and DSO escalation; the eval set is the next Phase A step.
   Nothing calls an LLM today, and the README says so wherever the agent
   is mentioned.
 - No real email/push delivery yet — console notifier + iCal export cover
@@ -249,10 +269,11 @@ cookies + HSTS.
 
 ```bash
 cd backend && python -m pytest -q   # 51 tests: auth, CRUD, status edges, reminders, iCal, privacy, security regressions, agent tools + chat guardrails
+cd frontend && npm test             # 11 tests: chat panel logic — starter questions, send guard, guardrail labels, message handling
 cd frontend && npm run build        # typecheck + production build
 ```
 
-CI (GitHub Actions) runs both on every push, plus `pip-audit` and
+CI (GitHub Actions) runs all of these on every push, plus `pip-audit` and
 `npm audit` dependency scans.
 
 ## Disclaimer
