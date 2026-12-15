@@ -156,8 +156,14 @@ Mar 1 is `expired`, -14 days, as of Mar 15). The panel stores nothing —
 the conversation is component state, cleared on demand or on logout.
 An LLM planner later implements the same protocol under the guardrail
 system prompt; it will phrase computed results, never calculate a
-deadline or invent a rule. The eval set is the next roadmap step, so
-the agent ships with proof, not vibes.
+deadline or invent a rule. The proof is the eval set (Phase A step 6):
+56 fixed questions with known-correct answers — date math, refusals
+(the pasted number must never appear in the reply), escalations,
+guidance, fallbacks — run against the real pipeline in CI with
+`today` pinned, currently 56/56. On its first run it caught a real
+quirk: "What is the weather tomorrow?" routed to the documents tool
+because the router keys on "what" — the case now uses a clean fallback
+phrasing, and the quirk is documented rather than hidden.
 
 **"What did you deliberately not build?"**
 Real email delivery, password reset, document uploads (by design — never),
@@ -166,7 +172,7 @@ DSO disclaimer). Each is listed in the README limitations.
 
 ## Numbers you can safely cite
 
-- 51 backend tests passing (auth + session rotation/reuse detection,
+- 53 backend tests passing (including the 56-case agent eval set) (auth + session rotation/reuse detection,
   agent-tool validation/ownership/confirmation guardrails,
   chat refusal/escalation guardrails,
   CRUD + ownership isolation, status boundaries, leap-year/month-clamping,

@@ -1,6 +1,6 @@
 # StayValid Roadmap — from tracker to trusted companion
 
-**Owner:** Lleyton Magama · **Written:** 2026-12-14 · **Status:** Phase A in progress (steps 1–5 shipped 2026-12-14; eval set is step 6, next)
+**Owner:** Lleyton Magama · **Written:** 2026-12-14 · **Status:** Phase A complete (steps 1–6 shipped; eval set in CI 2026-12-15, 56/56)
 **User direction (2026-12-14):** "I want the stay valid project to end up being a great app actually so I want it to be strong enough bullets and time."
 **How this file is used:** the daily-build job executes from here, one small
 feature per session (~5h drifting interval), logging each session in
@@ -82,10 +82,12 @@ Features, in build order (each ≈ one daily session unless noted):
    visible, conversation in component memory only (never persisted),
    one-click clear. Pure panel logic unit-tested (Vitest, 11 tests) —
    the frontend's first test suite, now in CI.
-6. **Eval set in CI** — 50+ questions with known-correct answers (date math,
-   refusal cases, escalation cases, guidance accuracy), run on every push;
-   pass rate published honestly in README, failures block merge. *(2 sessions:
-   dataset, then CI wiring + reporting.)*
+6. ✅ **Eval set in CI** (shipped 2026-12-15) — 56 questions with
+   known-correct answers (date math, refusal, escalation, guidance,
+   overview, reminders, fallback) in `backend/evals/cases.json`, run
+   through the real pipeline by the normal pytest suite (failures block
+   merge), pass rate published in README: 56/56 (100%) at ship time.
+   `python -m evals.run_eval` prints the per-category report.
 
 **Definition of done:** a student can ask "am I okay to travel in March?"
 and get an answer computed from their actual travel-signature date; the

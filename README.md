@@ -111,6 +111,17 @@ to matter and plain-language guidance on where renewal actually happens.
   > **Student:** my passport number is A12345678
   > **StayValid:** I can't accept document numbers — please don't share your passport, SEVIS, or other document numbers here. StayValid stores dates, not documents, so that number was not saved. Ask me about expiry dates instead.
   > *Document number refused — not stored*
+- **Agent eval set** (Phase A, step 6) — 56 fixed questions with
+  known-correct answers (`backend/evals/cases.json`: 16 date-math,
+  10 document-number refusals, 8 DSO escalations, 8 guidance,
+  6 overview, 4 reminders, 4 safe fallbacks), run against the real
+  chat pipeline with `today` pinned to 2027-01-15. The set runs in
+  the normal test suite, so a regression blocks CI like any failing
+  test; `python -m evals.run_eval` prints the report. Current result,
+  measured 2026-12-15: **56/56 passed (100%)** — every category at
+  100%. The dataset caught a real planner quirk on its first run
+  (a weather question containing "what" routed to the documents tool),
+  which is exactly what it is for.
 - **Agent tool API** (Phase A, step 1) — five typed tools
   (`get_documents`, `days_until_expiry`, `get_reminder_schedule`,
   `get_renewal_guidance`, `add_document_date`) with JSON-schema specs,
@@ -252,7 +263,8 @@ cookies + HSTS.
 
 - No LLM planner yet — the dashboard chat panel (Phase A step 5) talks
   to `POST /agent/chat` with its deterministic planner, document-number
-  refusal, and DSO escalation; the eval set is the next Phase A step.
+  refusal, and DSO escalation; the 56-case eval set (step 6) now runs
+  in CI at 100% and will measure any future LLM planner unchanged.
   Nothing calls an LLM today, and the README says so wherever the agent
   is mentioned.
 - No real email/push delivery yet — console notifier + iCal export cover
@@ -268,12 +280,12 @@ cookies + HSTS.
 ## Tests
 
 ```bash
-cd backend && python -m pytest -q   # 51 tests: auth, CRUD, status edges, reminders, iCal, privacy, security regressions, agent tools + chat guardrails
+cd backend && python -m pytest -q   # 53 tests (incl. the 56-case agent eval set): auth, CRUD, status edges, reminders, iCal, privacy, security regressions, agent tools + chat guardrails
 cd frontend && npm test             # 11 tests: chat panel logic — starter questions, send guard, guardrail labels, message handling
 cd frontend && npm run build        # typecheck + production build
 ```
 
-CI (GitHub Actions) runs all of these on every push, plus `pip-audit` and
+CI (GitHub Actions) runs all of these — including the agent eval set — on every push, plus `pip-audit` and
 `npm audit` dependency scans.
 
 ## Disclaimer

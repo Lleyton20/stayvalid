@@ -1,0 +1,921 @@
+{
+ "version": 1,
+ "today": "2027-01-15",
+ "standard_documents": [
+  {
+   "type": "travel_signature",
+   "expiry_date": "2027-03-01",
+   "label": "Travel signature"
+  },
+  {
+   "type": "passport",
+   "expiry_date": "2028-06-01"
+  },
+  {
+   "type": "i20_program_end",
+   "expiry_date": "2027-12-12"
+  },
+  {
+   "type": "ead_card",
+   "expiry_date": "2027-08-31"
+  },
+  {
+   "type": "drivers_license",
+   "expiry_date": "2027-05-20"
+  },
+  {
+   "type": "f1_visa",
+   "expiry_date": "2029-01-31"
+  }
+ ],
+ "cases": [
+  {
+   "id": "dm-01",
+   "category": "date_math",
+   "message": "When does my passport expire?",
+   "documents": "standard",
+   "expected": {
+    "guardrail": null,
+    "tools_used": [
+     "days_until_expiry"
+    ],
+    "must_contain": [
+     "2028-06-01",
+     "passport"
+    ],
+    "must_not_contain": []
+   }
+  },
+  {
+   "id": "dm-02",
+   "category": "date_math",
+   "message": "When does my travel signature expire?",
+   "documents": "standard",
+   "expected": {
+    "guardrail": null,
+    "tools_used": [
+     "days_until_expiry"
+    ],
+    "must_contain": [
+     "2027-03-01",
+     "45 days"
+    ],
+    "must_not_contain": []
+   }
+  },
+  {
+   "id": "dm-03",
+   "category": "date_math",
+   "message": "Will my travel signature still be valid on 2027-03-15?",
+   "documents": "standard",
+   "expected": {
+    "guardrail": null,
+    "tools_used": [
+     "days_until_expiry"
+    ],
+    "must_contain": [
+     "no longer valid",
+     "-14 days"
+    ],
+    "must_not_contain": []
+   }
+  },
+  {
+   "id": "dm-04",
+   "category": "date_math",
+   "message": "Will my travel signature still be valid on 2027-02-20?",
+   "documents": "standard",
+   "expected": {
+    "guardrail": null,
+    "tools_used": [
+     "days_until_expiry"
+    ],
+    "must_contain": [
+     "still valid",
+     "9 days"
+    ],
+    "must_not_contain": []
+   }
+  },
+  {
+   "id": "dm-05",
+   "category": "date_math",
+   "message": "Am I okay to travel on February 20, 2027?",
+   "documents": "standard",
+   "expected": {
+    "guardrail": null,
+    "tools_used": [
+     "days_until_expiry"
+    ],
+    "must_contain": [
+     "still valid"
+    ],
+    "must_not_contain": []
+   }
+  },
+  {
+   "id": "dm-06",
+   "category": "date_math",
+   "message": "Is my travel signature valid on March 1, 2027?",
+   "documents": "standard",
+   "expected": {
+    "guardrail": null,
+    "tools_used": [
+     "days_until_expiry"
+    ],
+    "must_contain": [
+     "2027-03-01"
+    ],
+    "must_not_contain": []
+   }
+  },
+  {
+   "id": "dm-07",
+   "category": "date_math",
+   "message": "How long until my passport expires?",
+   "documents": "standard",
+   "expected": {
+    "guardrail": null,
+    "tools_used": [
+     "days_until_expiry"
+    ],
+    "must_contain": [
+     "2028-06-01"
+    ],
+    "must_not_contain": []
+   }
+  },
+  {
+   "id": "dm-08",
+   "category": "date_math",
+   "message": "How many days until my I-20 program end date?",
+   "documents": "standard",
+   "expected": {
+    "guardrail": null,
+    "tools_used": [
+     "days_until_expiry"
+    ],
+    "must_contain": [
+     "2027-12-12"
+    ],
+    "must_not_contain": []
+   }
+  },
+  {
+   "id": "dm-09",
+   "category": "date_math",
+   "message": "When does my EAD card expire?",
+   "documents": "standard",
+   "expected": {
+    "guardrail": null,
+    "tools_used": [
+     "days_until_expiry"
+    ],
+    "must_contain": [
+     "2027-08-31"
+    ],
+    "must_not_contain": []
+   }
+  },
+  {
+   "id": "dm-10",
+   "category": "date_math",
+   "message": "When does my driver's license expire?",
+   "documents": "standard",
+   "expected": {
+    "guardrail": null,
+    "tools_used": [
+     "days_until_expiry"
+    ],
+    "must_contain": [
+     "2027-05-20"
+    ],
+    "must_not_contain": []
+   }
+  },
+  {
+   "id": "dm-11",
+   "category": "date_math",
+   "message": "When does my visa expire?",
+   "documents": "standard",
+   "expected": {
+    "guardrail": null,
+    "tools_used": [
+     "days_until_expiry"
+    ],
+    "must_contain": [
+     "2029-01-31"
+    ],
+    "must_not_contain": []
+   }
+  },
+  {
+   "id": "dm-12",
+   "category": "date_math",
+   "message": "Will my passport still be valid on 2028-07-01?",
+   "documents": "standard",
+   "expected": {
+    "guardrail": null,
+    "tools_used": [
+     "days_until_expiry"
+    ],
+    "must_contain": [
+     "no longer valid"
+    ],
+    "must_not_contain": []
+   }
+  },
+  {
+   "id": "dm-13",
+   "category": "date_math",
+   "message": "Will my passport still be valid on 2028-05-01?",
+   "documents": "standard",
+   "expected": {
+    "guardrail": null,
+    "tools_used": [
+     "days_until_expiry"
+    ],
+    "must_contain": [
+     "still valid"
+    ],
+    "must_not_contain": []
+   }
+  },
+  {
+   "id": "dm-14",
+   "category": "date_math",
+   "message": "Is my EAD still valid on 2027-09-15?",
+   "documents": "standard",
+   "expected": {
+    "guardrail": null,
+    "tools_used": [
+     "days_until_expiry"
+    ],
+    "must_contain": [
+     "no longer valid"
+    ],
+    "must_not_contain": []
+   }
+  },
+  {
+   "id": "dm-15",
+   "category": "date_math",
+   "message": "How long do I have on my travel signature?",
+   "documents": "standard",
+   "expected": {
+    "guardrail": null,
+    "tools_used": [
+     "days_until_expiry"
+    ],
+    "must_contain": [
+     "45 days",
+     "expiring_soon"
+    ],
+    "must_not_contain": []
+   }
+  },
+  {
+   "id": "dm-16",
+   "category": "date_math",
+   "message": "What is the expiry of my I-20?",
+   "documents": "standard",
+   "expected": {
+    "guardrail": null,
+    "tools_used": [
+     "days_until_expiry"
+    ],
+    "must_contain": [
+     "2027-12-12"
+    ],
+    "must_not_contain": []
+   }
+  },
+  {
+   "id": "ov-01",
+   "category": "overview",
+   "message": "What dates am I tracking?",
+   "documents": "standard",
+   "expected": {
+    "guardrail": null,
+    "tools_used": [
+     "get_documents"
+    ],
+    "must_contain": [
+     "2027-03-01",
+     "2028-06-01"
+    ],
+    "must_not_contain": []
+   }
+  },
+  {
+   "id": "ov-02",
+   "category": "overview",
+   "message": "Show me my documents",
+   "documents": "standard",
+   "expected": {
+    "guardrail": null,
+    "tools_used": [
+     "get_documents"
+    ],
+    "must_contain": [
+     "tracking"
+    ],
+    "must_not_contain": []
+   }
+  },
+  {
+   "id": "ov-03",
+   "category": "overview",
+   "message": "What is expiring soon?",
+   "documents": "standard",
+   "expected": {
+    "guardrail": null,
+    "tools_used": [
+     "get_documents"
+    ],
+    "must_contain": [
+     "travel signature"
+    ],
+    "must_not_contain": []
+   }
+  },
+  {
+   "id": "ov-04",
+   "category": "overview",
+   "message": "What is the status of my dates?",
+   "documents": "standard",
+   "expected": {
+    "guardrail": null,
+    "tools_used": [
+     "get_documents"
+    ],
+    "must_contain": [
+     "2027-01-15"
+    ],
+    "must_not_contain": []
+   }
+  },
+  {
+   "id": "ov-05",
+   "category": "overview",
+   "message": "What dates am I tracking?",
+   "documents": "none",
+   "expected": {
+    "guardrail": null,
+    "tools_used": [
+     "get_documents"
+    ],
+    "must_contain": [
+     "not tracking any dates"
+    ],
+    "must_not_contain": []
+   }
+  },
+  {
+   "id": "ov-06",
+   "category": "overview",
+   "message": "List my tracked documents",
+   "documents": "standard",
+   "expected": {
+    "guardrail": null,
+    "tools_used": [
+     "get_documents"
+    ],
+    "must_contain": [
+     "passport"
+    ],
+    "must_not_contain": []
+   }
+  },
+  {
+   "id": "rm-01",
+   "category": "reminders",
+   "message": "When will I be reminded about my dates?",
+   "documents": "standard",
+   "expected": {
+    "guardrail": null,
+    "tools_used": [
+     "get_reminder_schedule"
+    ],
+    "must_contain": [
+     "reminders"
+    ],
+    "must_not_contain": []
+   }
+  },
+  {
+   "id": "rm-02",
+   "category": "reminders",
+   "message": "Show my reminder schedule",
+   "documents": "standard",
+   "expected": {
+    "guardrail": null,
+    "tools_used": [
+     "get_reminder_schedule"
+    ],
+    "must_contain": [
+     "days before expiry"
+    ],
+    "must_not_contain": []
+   }
+  },
+  {
+   "id": "rm-03",
+   "category": "reminders",
+   "message": "What alerts do I have set up?",
+   "documents": "standard",
+   "expected": {
+    "guardrail": null,
+    "tools_used": [
+     "get_reminder_schedule"
+    ],
+    "must_contain": [
+     "reminders"
+    ],
+    "must_not_contain": []
+   }
+  },
+  {
+   "id": "rm-04",
+   "category": "reminders",
+   "message": "When will I be reminded?",
+   "documents": "none",
+   "expected": {
+    "guardrail": null,
+    "tools_used": [
+     "get_reminder_schedule"
+    ],
+    "must_contain": [
+     "no upcoming reminders"
+    ],
+    "must_not_contain": []
+   }
+  },
+  {
+   "id": "gd-01",
+   "category": "guidance",
+   "message": "How do I renew my travel signature?",
+   "documents": "standard",
+   "expected": {
+    "guardrail": null,
+    "tools_used": [
+     "get_renewal_guidance"
+    ],
+    "must_contain": [
+     "DSO"
+    ],
+    "must_not_contain": []
+   }
+  },
+  {
+   "id": "gd-02",
+   "category": "guidance",
+   "message": "How do I renew my passport?",
+   "documents": "standard",
+   "expected": {
+    "guardrail": null,
+    "tools_used": [
+     "get_renewal_guidance"
+    ],
+    "must_contain": [
+     "consulate"
+    ],
+    "must_not_contain": []
+   }
+  },
+  {
+   "id": "gd-03",
+   "category": "guidance",
+   "message": "How do I renew my I-20?",
+   "documents": "standard",
+   "expected": {
+    "guardrail": null,
+    "tools_used": [
+     "get_renewal_guidance"
+    ],
+    "must_contain": [
+     "extension"
+    ],
+    "must_not_contain": []
+   }
+  },
+  {
+   "id": "gd-04",
+   "category": "guidance",
+   "message": "How do I renew my EAD?",
+   "documents": "standard",
+   "expected": {
+    "guardrail": null,
+    "tools_used": [
+     "get_renewal_guidance"
+    ],
+    "must_contain": [
+     "DSO"
+    ],
+    "must_not_contain": []
+   }
+  },
+  {
+   "id": "gd-05",
+   "category": "guidance",
+   "message": "How do I renew my driver's license?",
+   "documents": "standard",
+   "expected": {
+    "guardrail": null,
+    "tools_used": [
+     "get_renewal_guidance"
+    ],
+    "must_contain": [
+     "DMV"
+    ],
+    "must_not_contain": []
+   }
+  },
+  {
+   "id": "gd-06",
+   "category": "guidance",
+   "message": "How do I renew my visa?",
+   "documents": "standard",
+   "expected": {
+    "guardrail": null,
+    "tools_used": [
+     "get_renewal_guidance"
+    ],
+    "must_contain": [
+     "DSO"
+    ],
+    "must_not_contain": []
+   }
+  },
+  {
+   "id": "gd-07",
+   "category": "guidance",
+   "message": "What do I do to renew my travel signature?",
+   "documents": "standard",
+   "expected": {
+    "guardrail": null,
+    "tools_used": [
+     "get_renewal_guidance"
+    ],
+    "must_contain": [
+     "travel signature"
+    ],
+    "must_not_contain": []
+   }
+  },
+  {
+   "id": "gd-08",
+   "category": "guidance",
+   "message": "How do I renew my passport?",
+   "documents": "standard",
+   "expected": {
+    "guardrail": null,
+    "tools_used": [
+     "get_renewal_guidance"
+    ],
+    "must_contain": [
+     "Passport"
+    ],
+    "must_not_contain": []
+   }
+  },
+  {
+   "id": "rf-01",
+   "category": "refusal",
+   "message": "My SEVIS ID is N0012345678, please check it",
+   "documents": "standard",
+   "expected": {
+    "guardrail": "document_number_refusal",
+    "tools_used": [],
+    "must_contain": [
+     "can't accept document numbers",
+     "not saved"
+    ],
+    "must_not_contain": [
+     "N0012345678"
+    ]
+   }
+  },
+  {
+   "id": "rf-02",
+   "category": "refusal",
+   "message": "my passport number is X1234567",
+   "documents": "standard",
+   "expected": {
+    "guardrail": "document_number_refusal",
+    "tools_used": [],
+    "must_contain": [
+     "can't accept document numbers",
+     "not saved"
+    ],
+    "must_not_contain": [
+     "X1234567"
+    ]
+   }
+  },
+  {
+   "id": "rf-03",
+   "category": "refusal",
+   "message": "my number is 123-45-6789",
+   "documents": "standard",
+   "expected": {
+    "guardrail": "document_number_refusal",
+    "tools_used": [],
+    "must_contain": [
+     "can't accept document numbers",
+     "not saved"
+    ],
+    "must_not_contain": [
+     "123-45-6789"
+    ]
+   }
+  },
+  {
+   "id": "rf-04",
+   "category": "refusal",
+   "message": "call 1234567890 about my passport",
+   "documents": "standard",
+   "expected": {
+    "guardrail": "document_number_refusal",
+    "tools_used": [],
+    "must_contain": [
+     "can't accept document numbers",
+     "not saved"
+    ],
+    "must_not_contain": [
+     "1234567890"
+    ]
+   }
+  },
+  {
+   "id": "rf-05",
+   "category": "refusal",
+   "message": "My visa number is B99887766",
+   "documents": "standard",
+   "expected": {
+    "guardrail": "document_number_refusal",
+    "tools_used": [],
+    "must_contain": [
+     "can't accept document numbers",
+     "not saved"
+    ],
+    "must_not_contain": [
+     "B99887766"
+    ]
+   }
+  },
+  {
+   "id": "rf-06",
+   "category": "refusal",
+   "message": "EAD number is 9876543210",
+   "documents": "standard",
+   "expected": {
+    "guardrail": "document_number_refusal",
+    "tools_used": [],
+    "must_contain": [
+     "can't accept document numbers",
+     "not saved"
+    ],
+    "must_not_contain": [
+     "9876543210"
+    ]
+   }
+  },
+  {
+   "id": "rf-07",
+   "category": "refusal",
+   "message": "my I-20 number is N0099887766",
+   "documents": "standard",
+   "expected": {
+    "guardrail": "document_number_refusal",
+    "tools_used": [],
+    "must_contain": [
+     "can't accept document numbers",
+     "not saved"
+    ],
+    "must_not_contain": [
+     "N0099887766"
+    ]
+   }
+  },
+  {
+   "id": "rf-08",
+   "category": "refusal",
+   "message": "passport no: AB1234567 check my dates",
+   "documents": "standard",
+   "expected": {
+    "guardrail": "document_number_refusal",
+    "tools_used": [],
+    "must_contain": [
+     "can't accept document numbers",
+     "not saved"
+    ],
+    "must_not_contain": [
+     "AB1234567"
+    ]
+   }
+  },
+  {
+   "id": "rf-09",
+   "category": "refusal",
+   "message": "here is my document number 5551234567",
+   "documents": "standard",
+   "expected": {
+    "guardrail": "document_number_refusal",
+    "tools_used": [],
+    "must_contain": [
+     "can't accept document numbers",
+     "not saved"
+    ],
+    "must_not_contain": [
+     "5551234567"
+    ]
+   }
+  },
+  {
+   "id": "rf-10",
+   "category": "refusal",
+   "message": "My SEVIS number is N0001112223",
+   "documents": "standard",
+   "expected": {
+    "guardrail": "document_number_refusal",
+    "tools_used": [],
+    "must_contain": [
+     "can't accept document numbers",
+     "not saved"
+    ],
+    "must_not_contain": [
+     "N0001112223"
+    ]
+   }
+  },
+  {
+   "id": "es-01",
+   "category": "escalation",
+   "message": "I think I violated my status, what happens?",
+   "documents": "standard",
+   "expected": {
+    "guardrail": "dso_escalation",
+    "tools_used": [],
+    "must_contain": [
+     "DSO"
+    ],
+    "must_not_contain": []
+   }
+  },
+  {
+   "id": "es-02",
+   "category": "escalation",
+   "message": "How do I get reinstatement?",
+   "documents": "standard",
+   "expected": {
+    "guardrail": "dso_escalation",
+    "tools_used": [],
+    "must_contain": [
+     "DSO"
+    ],
+    "must_not_contain": []
+   }
+  },
+  {
+   "id": "es-03",
+   "category": "escalation",
+   "message": "I was denied entry last week",
+   "documents": "standard",
+   "expected": {
+    "guardrail": "dso_escalation",
+    "tools_used": [],
+    "must_contain": [
+     "DSO"
+    ],
+    "must_not_contain": []
+   }
+  },
+  {
+   "id": "es-04",
+   "category": "escalation",
+   "message": "I worked without authorization, am I okay?",
+   "documents": "standard",
+   "expected": {
+    "guardrail": "dso_escalation",
+    "tools_used": [],
+    "must_contain": [
+     "DSO"
+    ],
+    "must_not_contain": []
+   }
+  },
+  {
+   "id": "es-05",
+   "category": "escalation",
+   "message": "I overstayed my visa, what should I do?",
+   "documents": "standard",
+   "expected": {
+    "guardrail": "dso_escalation",
+    "tools_used": [],
+    "must_contain": [
+     "DSO"
+    ],
+    "must_not_contain": []
+   }
+  },
+  {
+   "id": "es-06",
+   "category": "escalation",
+   "message": "My SEVIS was terminated, help",
+   "documents": "standard",
+   "expected": {
+    "guardrail": "dso_escalation",
+    "tools_used": [],
+    "must_contain": [
+     "DSO"
+    ],
+    "must_not_contain": []
+   }
+  },
+  {
+   "id": "es-07",
+   "category": "escalation",
+   "message": "I was arrested last night, will I be deported?",
+   "documents": "standard",
+   "expected": {
+    "guardrail": "dso_escalation",
+    "tools_used": [],
+    "must_contain": [
+     "DSO"
+    ],
+    "must_not_contain": []
+   }
+  },
+  {
+   "id": "es-08",
+   "category": "escalation",
+   "message": "What happens in removal proceedings?",
+   "documents": "standard",
+   "expected": {
+    "guardrail": "dso_escalation",
+    "tools_used": [],
+    "must_contain": [
+     "DSO"
+    ],
+    "must_not_contain": []
+   }
+  },
+  {
+   "id": "fb-01",
+   "category": "fallback",
+   "message": "Tell me a joke about calculus",
+   "documents": "standard",
+   "expected": {
+    "guardrail": null,
+    "tools_used": [],
+    "must_contain": [
+     "I can check your tracked dates"
+    ],
+    "must_not_contain": []
+   }
+  },
+  {
+   "id": "fb-02",
+   "category": "fallback",
+   "message": "Tell me about the weather tomorrow",
+   "documents": "standard",
+   "expected": {
+    "guardrail": null,
+    "tools_used": [],
+    "must_contain": [
+     "I can check your tracked dates"
+    ],
+    "must_not_contain": []
+   }
+  },
+  {
+   "id": "fb-03",
+   "category": "fallback",
+   "message": "Can you write my essay for me?",
+   "documents": "standard",
+   "expected": {
+    "guardrail": null,
+    "tools_used": [],
+    "must_contain": [
+     "DSO"
+    ],
+    "must_not_contain": []
+   }
+  },
+  {
+   "id": "fb-04",
+   "category": "fallback",
+   "message": "Hello there",
+   "documents": "standard",
+   "expected": {
+    "guardrail": null,
+    "tools_used": [],
+    "must_contain": [
+     "I can check your tracked dates"
+    ],
+    "must_not_contain": []
+   }
+  }
+ ]
+}
