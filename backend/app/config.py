@@ -52,6 +52,19 @@ class Settings:
         os.getenv("STAYVALID_REFRESH_TOKEN_TTL_DAYS", "14")
     )
     algorithm: str = "HS256"
+    # Reminder delivery. Console is the local/demo default; "email"
+    # sends real mail over SMTP and fails fast at worker start when
+    # the SMTP settings are missing (never a fake send).
+    notifier: str = os.getenv("STAYVALID_NOTIFIER", "console")
+    smtp_host: str = os.getenv("STAYVALID_SMTP_HOST", "")
+    smtp_port: int = int(os.getenv("STAYVALID_SMTP_PORT", "587"))
+    smtp_username: str = os.getenv("STAYVALID_SMTP_USERNAME", "")
+    smtp_password: str = os.getenv("STAYVALID_SMTP_PASSWORD", "")
+    smtp_from: str = os.getenv("STAYVALID_SMTP_FROM", "")
+    smtp_use_starttls: bool = _env_bool("STAYVALID_SMTP_STARTTLS", True)
+    email_max_attempts: int = int(
+        os.getenv("STAYVALID_EMAIL_MAX_ATTEMPTS", "3")
+    )
 
     @property
     def is_production(self) -> bool:

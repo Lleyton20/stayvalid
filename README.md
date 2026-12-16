@@ -64,8 +64,14 @@ to matter and plain-language guidance on where renewal actually happens.
   `expired`, computed date-to-date so timezone and time-of-day never flip a
   status early; travel-signature expiry helper (12 months, 6 on OPT)
 - **Reminders** — configurable offsets per user, stored in an outbox with
-  pending/due/sent states and an idempotent worker; console notifier ships,
-  email/webhook notifiers are honest interface stubs
+  pending/due/sent states and an idempotent worker. Delivery is pluggable:
+  console for local/demo, or real email over SMTP (`STAYVALID_NOTIFIER=email`,
+  credentials only from the environment) with retry-and-backoff — a reminder
+  is marked sent only after the provider accepts it, and a failed delivery
+  stays due for the next run instead of being lost or blocking the batch.
+  Honest note: the email path is covered by tests with a fake SMTP server;
+  a live send has not been verified yet because no provider credentials
+  are configured. Webhook delivery remains an interface stub
 - **Renewal guidance** — generic, factual next steps per document type, with
   a clear "not legal/immigration advice — confirm with your DSO" disclaimer
 - **Dashboard** — urgency-sorted timeline + status summary counts
@@ -250,8 +256,10 @@ cookies + HSTS.
   "expires at 5pm" precision — irrelevant for document dates.
 - **Outbox reminders.** Reminders are rows with states, sent by a worker
   that marks `sent` only after the notifier returns, and never re-sends.
-  The console notifier is the honest default; email needs real credentials
-  and is stubbed to raise rather than fake a send.
+  The console notifier is the honest default; email is a real SMTP
+  notifier selected by environment config that fails fast when its
+  settings are missing rather than faking a send, retries transient
+  failures with backoff, and only then is a reminder marked sent.
 - **SQLite + single node.** Right-sized for a campus-scale tool and trivial
   to self-host; the SQLAlchemy layer means Postgres is a connection-string
   change when it outgrows that.
@@ -267,8 +275,10 @@ cookies + HSTS.
   in CI at 100% and will measure any future LLM planner unchanged.
   Nothing calls an LLM today, and the README says so wherever the agent
   is mentioned.
-- No real email/push delivery yet — console notifier + iCal export cover
-  the demo; production needs an email provider and a scheduler.
+- Email delivery is implemented (SMTP + retries, tested against a fake
+  SMTP server) but not yet live-verified — no provider credentials are
+  configured, and no scheduler runs the worker automatically yet
+  (ROADMAP Phase B steps 2–3). Push delivery does not exist.
 - No password reset flow or MFA yet (ROADMAP Phase C).
 - Guidance content is US F-1 focused; other visa types/countries would need
   their own reviewed content.
@@ -280,7 +290,7 @@ cookies + HSTS.
 ## Tests
 
 ```bash
-cd backend && python -m pytest -q   # 53 tests (incl. the 56-case agent eval set): auth, CRUD, status edges, reminders, iCal, privacy, security regressions, agent tools + chat guardrails
+cd backend && python -m pytest -q   # 61 tests (incl. the 56-case agent eval set): auth, CRUD, status edges, reminders, email delivery + worker failure handling, iCal, privacy, security regressions, agent tools + chat guardrails
 cd frontend && npm test             # 11 tests: chat panel logic — starter questions, send guard, guardrail labels, message handling
 cd frontend && npm run build        # typecheck + production build
 ```

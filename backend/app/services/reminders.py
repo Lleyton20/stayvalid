@@ -1,5 +1,6 @@
 """Reminder scheduling + outbox worker."""
 
+import logging
 from datetime import date, datetime, timedelta, timezone
 
 from sqlalchemy import select
@@ -7,6 +8,8 @@ from sqlalchemy.orm import Session
 
 from ..models import Document, Reminder, ReminderStatus, User
 from .notifier import ConsoleNotifier, Notifier
+
+logger = logging.getLogger("stayvalid.reminders")
 
 ALLOWED_OFFSETS = (180, 120, 90, 60, 45, 30, 21, 14, 7, 3, 1, 0)
 
@@ -68,7 +71,9 @@ def process_due_reminders(
     """Send every due reminder through the notifier; mark sent after.
 
     Returns the number sent. Safe to run repeatedly (idempotent):
-    sent rows are never re-sent.
+    sent rows are never re-sent. A reminder whose delivery raises
+    stays ``due`` — it is retried on the next run, and one failing
+    reminder never blocks the rest of the batch.
     """
     notifier = notifier or ConsoleNotifier()
     refresh_due(db, today, user_id=user_id)
@@ -94,15 +99,25 @@ def process_due_reminders(
             if days >= 0
             else f"expired on {document.expiry_date.isoformat()}"
         )
-        notifier.notify(
-            to_email=owner.email,
-            subject=f"StayValid: {label} {when}",
-            body=(
-                f"Your {label} {when}. "
-                "Open StayValid for renewal guidance, and confirm "
-                "next steps with your DSO."
-            ),
-        )
+        try:
+            notifier.notify(
+                to_email=owner.email,
+                subject=f"StayValid: {label} {when}",
+                body=(
+                    f"Your {label} {when}. "
+                    "Open StayValid for renewal guidance, and confirm "
+                    "next steps with your DSO."
+                ),
+            )
+        except Exception:
+            # Delivery failed (e.g. provider down after retries):
+            # leave the row due for the next run and keep going —
+            # never mark it sent, never lose the rest of the batch.
+            # Log the reminder id only, never the recipient or body.
+            logger.warning(
+                "reminder %d delivery failed; left due for retry", row.id
+            )
+            continue
         row.status = ReminderStatus.sent.value
         row.sent_at = datetime.now(timezone.utc)
         sent += 1

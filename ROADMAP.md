@@ -105,11 +105,13 @@ published pass rate; WALKTHROUGH explains every guardrail.
 the product.*
 
 Features:
-1. **Email delivery** — implement `EmailNotifier` against a real provider
-   (SMTP or transactional API, credentials via env, never in repo);
-   retry with backoff, mark `sent` only on provider acceptance, bounce
-   handling noted. Tests mock the provider; a live send is verified manually
-   to Lleyton's own inbox before calling it done.
+1. **Email delivery** — ◐ implemented 2026-12-15 (code + mocked tests):
+   `EmailNotifier` over SMTP (stdlib, credentials via env, never in repo),
+   retry with exponential backoff, worker marks `sent` only on provider
+   acceptance and leaves a failed reminder due without blocking the batch;
+   config fails fast when SMTP settings are missing. Remaining before
+   "done": a live send verified manually to Lleyton's own inbox (needs
+   provider credentials) and bounce handling.
 2. **Scheduler** — the outbox worker runs on a schedule (cron/worker
    process), timezone-aware per user, idempotent (no double-sends after a
    restart — already the outbox contract, now proven under the scheduler).

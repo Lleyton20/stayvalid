@@ -8,6 +8,7 @@ from ..database import get_db
 from ..deps import current_user
 from ..models import Document, Reminder, User
 from ..schemas import ReminderOut, ReminderSettingsIn, UserOut
+from ..services.notifier import get_notifier
 from ..services.reminders import process_due_reminders, refresh_due, regenerate_reminders
 
 router = APIRouter(tags=["reminders"])
@@ -70,5 +71,7 @@ def process_reminders(
     exists for the demo and must never let one user trigger (or count)
     another user's reminders.
     """
-    sent = process_due_reminders(db, date.today(), user_id=user.id)
+    sent = process_due_reminders(
+        db, date.today(), notifier=get_notifier(), user_id=user.id
+    )
     return {"sent": sent}

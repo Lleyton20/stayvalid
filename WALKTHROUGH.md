@@ -85,10 +85,17 @@ document. StayValid's job is the date.
 
 **"How do reminders actually get sent in production?"**
 The outbox worker runs on a schedule (cron/queue), picks up due rows, and
-calls a notifier. Today that's a console logger; the `Notifier` protocol is
-one method, so email (SMTP/provider) or webhook delivery drops in without
-touching scheduling logic. The stubs raise `NotImplementedError` instead of
-pretending — I don't fake sends.
+calls a notifier. Today the default is a console logger, and email is now real: an SMTP
+notifier (stdlib `smtplib`, credentials only from the environment,
+selected with `STAYVALID_NOTIFIER=email`) that retries transient
+failures with exponential backoff and raises after the last attempt.
+The worker catches a failed delivery per reminder — that row stays
+`due` for the next run and the rest of the batch still sends — and a
+row is marked `sent` only after `notify()` returns. The email path is
+tested against a fake SMTP server (message shape, TLS + login, retry
+counts, exhausted retries); a live send is not yet verified because no
+provider credentials are configured, and the README says so. The
+webhook stub still raises `NotImplementedError` instead of pretending.
 
 **"What happens if a user edits an expiry date after reminders were sent?"**
 Sent reminders stay as history. Pending/due ones are deleted and regenerated
@@ -166,13 +173,14 @@ because the router keys on "what" — the case now uses a clean fallback
 phrasing, and the quirk is documented rather than hidden.
 
 **"What did you deliberately not build?"**
-Real email delivery, password reset, document uploads (by design — never),
+A live-verified email send (needs provider credentials) and a scheduler
+for the worker, password reset, document uploads (by design — never),
 and case-specific immigration advice (by design — guidance is generic with a
 DSO disclaimer). Each is listed in the README limitations.
 
 ## Numbers you can safely cite
 
-- 53 backend tests passing (including the 56-case agent eval set) (auth + session rotation/reuse detection,
+- 61 backend tests passing (including the 56-case agent eval set) (auth + session rotation/reuse detection,
   agent-tool validation/ownership/confirmation guardrails,
   chat refusal/escalation guardrails,
   CRUD + ownership isolation, status boundaries, leap-year/month-clamping,
