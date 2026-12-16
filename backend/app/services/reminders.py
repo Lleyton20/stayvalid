@@ -59,6 +59,10 @@ def refresh_due(db: Session, today: date, user_id: int | None = None) -> int:
     rows = db.scalars(query).all()
     for row in rows:
         row.status = ReminderStatus.due.value
+    # Sessions are configured autoflush=False, so flush explicitly:
+    # callers that query for due rows in the same run (the outbox
+    # worker, the scheduler) must see the flips they just made.
+    db.flush()
     return len(rows)
 
 

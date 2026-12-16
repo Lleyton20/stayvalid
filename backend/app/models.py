@@ -49,6 +49,10 @@ class User(Base):
     reminder_offsets: Mapped[str] = mapped_column(
         String(80), default=DEFAULT_REMINDER_OFFSETS
     )
+    # IANA timezone name (e.g. "America/Chicago"). The reminder
+    # scheduler computes "today" in the student's own timezone, so a
+    # reminder flips due on their local date — not the server's.
+    timezone: Mapped[str] = mapped_column(String(64), default="UTC")
     # Bumped to invalidate every outstanding access token at once
     # (logout-everywhere, future password change). Access JWTs carry
     # the version they were minted with; deps.py rejects stale ones.

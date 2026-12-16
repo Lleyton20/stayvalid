@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from ..database import get_db
 from ..deps import current_user
 from ..models import Document, Reminder, User
-from ..schemas import ReminderOut, ReminderSettingsIn, UserOut
+from ..schemas import ReminderOut, ReminderSettingsIn, TimezoneSettingsIn, UserOut
 from ..services.notifier import get_notifier
 from ..services.reminders import process_due_reminders, refresh_due, regenerate_reminders
 
@@ -58,6 +58,30 @@ def update_reminder_settings(
         email=user.email,
         display_name=user.display_name,
         reminder_offsets=user.offsets,
+        timezone=user.timezone or "UTC",
+    )
+
+
+@router.put("/settings/timezone", response_model=UserOut)
+def update_timezone_settings(
+    payload: TimezoneSettingsIn,
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+) -> UserOut:
+    """Set the timezone the reminder scheduler uses for this user.
+
+    The name is validated against the IANA database in the schema, so
+    what is stored here is always a zone `local_today` can resolve.
+    """
+    user.timezone = payload.timezone
+    db.commit()
+    db.refresh(user)
+    return UserOut(
+        id=user.id,
+        email=user.email,
+        display_name=user.display_name,
+        reminder_offsets=user.offsets,
+        timezone=user.timezone or "UTC",
     )
 
 

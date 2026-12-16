@@ -39,6 +39,7 @@ def _user_out(user: User) -> UserOut:
         email=user.email,
         display_name=user.display_name,
         reminder_offsets=user.offsets,
+        timezone=user.timezone or "UTC",
     )
 
 

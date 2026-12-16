@@ -112,9 +112,19 @@ Features:
    config fails fast when SMTP settings are missing. Remaining before
    "done": a live send verified manually to Lleyton's own inbox (needs
    provider credentials) and bounce handling.
-2. **Scheduler** — the outbox worker runs on a schedule (cron/worker
-   process), timezone-aware per user, idempotent (no double-sends after a
-   restart — already the outbox contract, now proven under the scheduler).
+2. **Scheduler** — ✅ implemented 2026-12-16: standalone worker process
+   (`python -m app.worker`) running the outbox on an interval (default
+   hourly, one-shot mode for cron-style hosting), timezone-aware per
+   user (`users.timezone`, IANA-validated via `PUT /settings/timezone`,
+   default UTC — each user's local date decides due-ness), stateless so
+   a restart re-runs a tick and sends nothing twice (proven in tests
+   with a fresh session and in a live one-shot demo run: 12 sent, then
+   0 after restart). A failed tick is logged and retried next interval.
+   Building it caught and fixed a latent bug: `refresh_due` never
+   flushed its pending→due flips under `autoflush=False` sessions, so a
+   worker run could not see its own flips until the next run. Remaining
+   before "done": actually deploying the worker alongside the app
+   (Phase C) — it is built and tested, not yet running anywhere.
 3. **Redis-backed queue** — reminder sending moves off the request path;
    a slow provider never delays the app. (JD evidence: Redis/async in
    backend postings.)

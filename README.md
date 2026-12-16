@@ -72,6 +72,22 @@ to matter and plain-language guidance on where renewal actually happens.
   Honest note: the email path is covered by tests with a fake SMTP server;
   a live send has not been verified yet because no provider credentials
   are configured. Webhook delivery remains an interface stub
+- **Reminder scheduler** — a standalone worker process (`python -m
+  app.worker`) wakes on an interval (default hourly) and runs the
+  outbox for every user, computing "today" in each student's own
+  timezone (`PUT /settings/timezone`, IANA names, default UTC) so a
+  reminder flips due on their local date, not the server's. The
+  scheduler keeps no state of its own — due/sent live in the outbox
+  rows — so restarting it mid-day sends nothing twice, and a failed
+  tick is logged and retried on the next interval instead of killing
+  the worker. Real one-shot run against the seeded demo account:
+
+  ```text
+  INFO:stayvalid.worker:reminder worker starting (interval 3600s, max_ticks 1)
+  INFO:stayvalid.scheduler:scheduler tick 1: sent 12 reminder(s) across 1 user(s)
+  # same command again after a restart:
+  INFO:stayvalid.scheduler:scheduler tick 1: sent 0 reminder(s) across 1 user(s)
+  ```
 - **Renewal guidance** — generic, factual next steps per document type, with
   a clear "not legal/immigration advice — confirm with your DSO" disclaimer
 - **Dashboard** — urgency-sorted timeline + status summary counts
@@ -205,6 +221,9 @@ python -m venv .venv && source .venv/bin/activate
 pip install -r requirements-dev.txt
 python -m app.seed            # creates demo@stayvalid.app / demo-password-123
 uvicorn app.main:app --reload # http://localhost:8000, docs at /docs
+# Optional, in its own terminal: the reminder scheduler worker.
+# One-shot demo run: STAYVALID_SCHEDULER_MAX_TICKS=1 python -m app.worker
+python -m app.worker          # sends due reminders on an hourly tick
 ```
 
 Frontend (Node 22), in a second terminal:
@@ -240,7 +259,8 @@ cookies + HSTS.
 | PUT/DELETE | `/documents/{id}` | ✓ | Update / delete (regenerates reminders) |
 | GET | `/reminders` | ✓ | Reminder outbox for the user |
 | PUT | `/settings/reminders` | ✓ | Set reminder offsets (days before expiry) |
-| POST | `/reminders/process` | ✓ | Run the outbox worker for your reminders (cron in production) |
+| PUT | `/settings/timezone` | ✓ | Set your IANA timezone (scheduler computes your local date from it) |
+| POST | `/reminders/process` | ✓ | Run the outbox worker for your reminders (the scheduler worker runs it globally) |
 | GET | `/export/ical` | ✓ | Download `.ics` of expiry + reminder dates |
 | GET | `/guidance/{type}` | – | Generic renewal guidance + disclaimer |
 | POST | `/agent/chat` | ✓ | Guarded agent chat (rate-limited, not persisted) |
@@ -277,8 +297,10 @@ cookies + HSTS.
   is mentioned.
 - Email delivery is implemented (SMTP + retries, tested against a fake
   SMTP server) but not yet live-verified — no provider credentials are
-  configured, and no scheduler runs the worker automatically yet
-  (ROADMAP Phase B steps 2–3). Push delivery does not exist.
+  configured. The scheduler worker (Phase B step 2) runs the outbox on
+  an interval in each student's timezone; it is not yet deployed
+  anywhere, and the Redis-backed queue is Phase B step 3. Push
+  delivery does not exist.
 - No password reset flow or MFA yet (ROADMAP Phase C).
 - Guidance content is US F-1 focused; other visa types/countries would need
   their own reviewed content.
@@ -290,7 +312,7 @@ cookies + HSTS.
 ## Tests
 
 ```bash
-cd backend && python -m pytest -q   # 61 tests (incl. the 56-case agent eval set): auth, CRUD, status edges, reminders, email delivery + worker failure handling, iCal, privacy, security regressions, agent tools + chat guardrails
+cd backend && python -m pytest -q   # 68 tests (incl. the 56-case agent eval set): auth, CRUD, status edges, reminders, email delivery + worker failure handling, scheduler timezones + restart idempotency, iCal, privacy, security regressions, agent tools + chat guardrails
 cd frontend && npm test             # 11 tests: chat panel logic — starter questions, send guard, guardrail labels, message handling
 cd frontend && npm run build        # typecheck + production build
 ```

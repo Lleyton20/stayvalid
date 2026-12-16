@@ -69,6 +69,7 @@ class UserOut(BaseModel):
     email: str
     display_name: str
     reminder_offsets: list[int]
+    timezone: str = "UTC"
 
 
 class TokenOut(BaseModel):
@@ -136,6 +137,24 @@ class ReminderSettingsIn(StrictModel):
         if bad:
             raise ValueError(f"Offsets must be chosen from {list(ALLOWED_OFFSETS)}.")
         return sorted(set(value), reverse=True)
+
+
+class TimezoneSettingsIn(StrictModel):
+    timezone: str = Field(min_length=1, max_length=64)
+
+    @field_validator("timezone")
+    @classmethod
+    def known_iana_name(cls, value: str) -> str:
+        from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+        try:
+            ZoneInfo(value)
+        except (ZoneInfoNotFoundError, ValueError, KeyError):
+            raise ValueError(
+                "Timezone must be a valid IANA name, e.g. "
+                "'America/Chicago' or 'UTC'."
+            ) from None
+        return value
 
 
 class DashboardOut(BaseModel):

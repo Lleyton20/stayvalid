@@ -23,6 +23,19 @@ Three layers, each with one job:
    (default 90/60/30/14/7/1 days). A worker flips pending → due when the
    date arrives, sends through a notifier, then marks sent. Sent rows are
    history and are never touched again.
+   The **scheduler** (`services/scheduler.py`, run as its own process via
+   `python -m app.worker`) is what runs that worker in production: every
+   tick it computes "today" per user from the student's stored IANA
+   timezone (`users.timezone`, set via `PUT /settings/timezone`,
+   validated against the IANA database, default UTC) and processes that
+   user's outbox with their local date. The scheduler itself is
+   stateless — due/sent live in the outbox rows — so a restart mid-day
+   re-runs the tick and sends nothing twice; a tick that raises is
+   logged and the loop waits for the next interval. Building it caught
+   a real latent bug: sessions run with `autoflush=False`, and
+   `refresh_due` never flushed its pending→due flips, so a worker run
+   could not see its own flips and would only send them on the *next*
+   run. `refresh_due` now flushes explicitly, with regression tests.
 3. **Agent chat** (`services/agent_chat.py` + `routers/agent.py`) —
    `POST /agent/chat`, authenticated and rate-limited, messages never
    persisted. Guardrails run in code before any planner: document
@@ -84,8 +97,14 @@ absorb the damage. If a user needs their number, it's on the physical
 document. StayValid's job is the date.
 
 **"How do reminders actually get sent in production?"**
-The outbox worker runs on a schedule (cron/queue), picks up due rows, and
-calls a notifier. Today the default is a console logger, and email is now real: an SMTP
+A standalone worker process (`python -m app.worker`) runs the scheduler:
+each tick (hourly by default) it computes every user's local date from
+their stored timezone and runs the outbox worker per user, so due-ness
+is a student's local calendar fact, not the server's. The scheduler is
+stateless and the outbox marks a row sent only after delivery, so
+killing and restarting the worker sends nothing twice — the tests prove
+it with a fresh session over the same database, and a one-shot demo run
+sent 12 reminders, then 0 after a restart. Today the default notifier is a console logger, and email is now real: an SMTP
 notifier (stdlib `smtplib`, credentials only from the environment,
 selected with `STAYVALID_NOTIFIER=email`) that retries transient
 failures with exponential backoff and raises after the last attempt.
@@ -173,18 +192,19 @@ because the router keys on "what" — the case now uses a clean fallback
 phrasing, and the quirk is documented rather than hidden.
 
 **"What did you deliberately not build?"**
-A live-verified email send (needs provider credentials) and a scheduler
-for the worker, password reset, document uploads (by design — never),
+A live-verified email send (needs provider credentials; the scheduler
+worker itself is built and tested, just not deployed yet), password reset, document uploads (by design — never),
 and case-specific immigration advice (by design — guidance is generic with a
 DSO disclaimer). Each is listed in the README limitations.
 
 ## Numbers you can safely cite
 
-- 61 backend tests passing (including the 56-case agent eval set) (auth + session rotation/reuse detection,
+- 68 backend tests passing (including the 56-case agent eval set) (auth + session rotation/reuse detection,
   agent-tool validation/ownership/confirmation guardrails,
   chat refusal/escalation guardrails,
   CRUD + ownership isolation, status boundaries, leap-year/month-clamping,
-  reminder lifecycle + idempotent worker, iCal output/escaping, privacy
+  reminder lifecycle + idempotent worker, scheduler per-user timezone
+  dates + restart idempotency + failed-tick survival, iCal output/escaping, privacy
   schema/API enforcement, security regressions from the 2026-12-14 audit)
 - 11 frontend tests passing (Vitest: chat starter questions cover each
   planner intent and never request a document number, send guard mirrors

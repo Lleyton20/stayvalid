@@ -51,3 +51,11 @@ def _apply_lightweight_migrations() -> None:
                     "INTEGER NOT NULL DEFAULT 0"
                 )
             )
+    if "timezone" not in columns:
+        with engine.begin() as conn:
+            conn.execute(
+                text(
+                    "ALTER TABLE users ADD COLUMN timezone "
+                    "VARCHAR(64) NOT NULL DEFAULT 'UTC'"
+                )
+            )

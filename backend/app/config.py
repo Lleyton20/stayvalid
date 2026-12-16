@@ -65,6 +65,13 @@ class Settings:
     email_max_attempts: int = int(
         os.getenv("STAYVALID_EMAIL_MAX_ATTEMPTS", "3")
     )
+    # Reminder scheduler (Phase B step 2): the standalone worker
+    # process (`python -m app.worker`) wakes on this interval and runs
+    # the outbox once per tick. One hour is the default: reminders are
+    # date-granular, so hourly is far more often than they can change.
+    scheduler_interval_seconds: int = int(
+        os.getenv("STAYVALID_SCHEDULER_INTERVAL_SECONDS", "3600")
+    )
 
     @property
     def is_production(self) -> bool:
