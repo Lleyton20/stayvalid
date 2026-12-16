@@ -17,6 +17,7 @@ import os
 from .config import settings
 from .database import SessionLocal, init_db
 from .services.notifier import get_notifier
+from .services.queue import get_queue
 from .services.scheduler import run_scheduler
 
 
@@ -24,6 +25,7 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO)
     init_db()
     notifier = get_notifier(settings)  # fail fast on bad SMTP config
+    queue = get_queue(settings)  # None = direct delivery (the default)
     max_ticks_raw = os.getenv("STAYVALID_SCHEDULER_MAX_TICKS", "")
     max_ticks = int(max_ticks_raw) if max_ticks_raw.strip() else None
     logging.getLogger("stayvalid.worker").info(
@@ -36,6 +38,7 @@ def main() -> None:
         interval_seconds=settings.scheduler_interval_seconds,
         notifier=notifier,
         max_ticks=max_ticks,
+        queue=queue,
     )
 
 

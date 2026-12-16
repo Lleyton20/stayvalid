@@ -125,9 +125,18 @@ Features:
    worker run could not see its own flips until the next run. Remaining
    before "done": actually deploying the worker alongside the app
    (Phase C) — it is built and tested, not yet running anywhere.
-3. **Redis-backed queue** — reminder sending moves off the request path;
-   a slow provider never delays the app. (JD evidence: Redis/async in
-   backend postings.)
+3. **Redis-backed queue** — ✅ implemented 2026-12-16: with
+   `STAYVALID_QUEUE=redis` the scheduler enqueues due reminder IDs
+   (deduplicated; IDs only, never student data) and delivery claims
+   them atomically (pending → processing), acking only after the row
+   is marked sent; crashed workers' un-acked claims are recovered to
+   pending on the next run, and at-least-once redelivery is made safe
+   by the outbox (only still-`due` rows send). Same contract available
+   in-process (`STAYVALID_QUEUE=memory`, used for the verified demo:
+   12 sent, 0 after restart). Remaining before "done": a live Redis
+   server round-trip (the implementation is contract-tested against
+   a fake client; no Redis server exists in the build environment)
+   and running it deployed (Phase C).
 4. **Reminder preferences that respect students** — channel choice, quiet
    hours, snooze/acknowledge ("I renewed it" updates the date and stops
    the nagging), escalation tone as expiry nears.

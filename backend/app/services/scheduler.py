@@ -62,15 +62,33 @@ def run_once(
     *,
     notifier: Notifier | None = None,
     now_utc: datetime | None = None,
+    queue=None,
 ) -> dict:
     """Run one scheduler tick: send every reminder due today, per user.
 
-    Each user is processed with their own local date. Returns counts
-    only — ``{"sent": int, "users": int}`` — safe to log.
+    Each user is processed with their own local date. With a ``queue``
+    (Phase B step 3) the tick only enqueues due reminder IDs per user
+    and then drains the queue — delivery is claimed from the queue,
+    never done inline while scanning users. Returns counts only —
+    ``{"sent": int, "users": int}`` — safe to log.
     """
     notifier = notifier or get_notifier()
     now = now_utc or datetime.now(timezone.utc)
     users = db.scalars(select(User)).all()
+    if queue is not None:
+        from .queue import drain_queue, enqueue_due
+
+        for user in users:
+            enqueue_due(
+                db, queue, local_today(now, user.timezone), user_id=user.id
+            )
+        sent = drain_queue(
+            db,
+            queue,
+            notifier,
+            today_for=lambda owner: local_today(now, owner.timezone),
+        )
+        return {"sent": sent, "users": len(users)}
     sent = 0
     for user in users:
         today = local_today(now, user.timezone)
@@ -88,6 +106,7 @@ def run_scheduler(
     max_ticks: int | None = None,
     sleep: Callable[[float], None] = time.sleep,
     now_fn: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
+    queue=None,
 ) -> int:
     """Loop :func:`run_once` on an interval; returns total sent.
 
@@ -104,7 +123,7 @@ def run_scheduler(
         ticks += 1
         db = session_factory()
         try:
-            result = run_once(db, notifier=notifier, now_utc=now_fn())
+            result = run_once(db, notifier=notifier, now_utc=now_fn(), queue=queue)
             total_sent += result["sent"]
             logger.info(
                 "scheduler tick %d: sent %d reminder(s) across %d user(s)",

@@ -88,6 +88,32 @@ to matter and plain-language guidance on where renewal actually happens.
   # same command again after a restart:
   INFO:stayvalid.scheduler:scheduler tick 1: sent 0 reminder(s) across 1 user(s)
   ```
+- **Redis-backed reminder queue** — with `STAYVALID_QUEUE=redis` (and
+  `STAYVALID_REDIS_URL` set), the scheduler stops delivering inline and
+  instead enqueues due reminder *IDs* — never an email address or any
+  student data — onto a Redis list. Delivery claims IDs atomically
+  (pending → processing), acks them only after the row is marked sent,
+  and recovers a crashed worker's un-acked claims back to pending on
+  the next run. Enqueue is deduplicated, so repeat ticks never queue
+  the same reminder twice; delivery is at-least-once, made safe by the
+  outbox — a redelivered ID for an already-sent row is acked and
+  skipped, never re-sent. `STAYVALID_QUEUE=memory` runs the same
+  contract in-process (used for the demo below); the default `direct`
+  mode is unchanged. Real queue-mode one-shot run against the seeded
+  demo account:
+
+  ```text
+  STAYVALID_QUEUE=memory STAYVALID_SCHEDULER_MAX_TICKS=1 python -m app.worker
+  INFO:stayvalid.scheduler:scheduler tick 1: sent 12 reminder(s) across 1 user(s)
+  # same command again after a restart:
+  INFO:stayvalid.scheduler:scheduler tick 1: sent 0 reminder(s) across 1 user(s)
+  ```
+
+  Honest note: the Redis implementation is tested against a fake
+  client with the same list/set semantics, and the queue contract is
+  verified end-to-end through the in-memory implementation; a live
+  Redis server round-trip has not been run yet (no Redis server in
+  the build environment).
 - **Renewal guidance** — generic, factual next steps per document type, with
   a clear "not legal/immigration advice — confirm with your DSO" disclaimer
 - **Dashboard** — urgency-sorted timeline + status summary counts
@@ -298,9 +324,10 @@ cookies + HSTS.
 - Email delivery is implemented (SMTP + retries, tested against a fake
   SMTP server) but not yet live-verified — no provider credentials are
   configured. The scheduler worker (Phase B step 2) runs the outbox on
-  an interval in each student's timezone; it is not yet deployed
-  anywhere, and the Redis-backed queue is Phase B step 3. Push
-  delivery does not exist.
+  an interval in each student's timezone; the Redis-backed queue
+  (Phase B step 3) is implemented and contract-tested but not yet
+  live-verified against a real Redis server, and nothing is deployed
+  anywhere yet. Push delivery does not exist.
 - No password reset flow or MFA yet (ROADMAP Phase C).
 - Guidance content is US F-1 focused; other visa types/countries would need
   their own reviewed content.
@@ -312,7 +339,7 @@ cookies + HSTS.
 ## Tests
 
 ```bash
-cd backend && python -m pytest -q   # 68 tests (incl. the 56-case agent eval set): auth, CRUD, status edges, reminders, email delivery + worker failure handling, scheduler timezones + restart idempotency, iCal, privacy, security regressions, agent tools + chat guardrails
+cd backend && python -m pytest -q   # 76 tests (incl. the 56-case agent eval set): auth, CRUD, status edges, reminders, email delivery + worker failure handling, scheduler timezones + restart idempotency, reminder queue dedupe/claim/ack/recovery, iCal, privacy, security regressions, agent tools + chat guardrails
 cd frontend && npm test             # 11 tests: chat panel logic — starter questions, send guard, guardrail labels, message handling
 cd frontend && npm run build        # typecheck + production build
 ```

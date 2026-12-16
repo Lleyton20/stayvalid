@@ -72,6 +72,13 @@ class Settings:
     scheduler_interval_seconds: int = int(
         os.getenv("STAYVALID_SCHEDULER_INTERVAL_SECONDS", "3600")
     )
+    # Reminder queue (Phase B step 3): "direct" (default) delivers in
+    # the scheduler process as before; "redis" routes due reminders
+    # through a Redis list so delivery never stalls a tick and a slow
+    # provider never delays the API; "memory" is the same contract
+    # in-process, for demos and tests.
+    queue: str = os.getenv("STAYVALID_QUEUE", "direct")
+    redis_url: str = os.getenv("STAYVALID_REDIS_URL", "")
 
     @property
     def is_production(self) -> bool:

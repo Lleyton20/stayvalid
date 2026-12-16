@@ -36,6 +36,19 @@ Three layers, each with one job:
    `refresh_due` never flushed its pending→due flips, so a worker run
    could not see its own flips and would only send them on the *next*
    run. `refresh_due` now flushes explicitly, with regression tests.
+   The **queue** (`services/queue.py`, Phase B step 3) sits between the
+   scheduler and delivery when `STAYVALID_QUEUE=redis`: the tick
+   enqueues due reminder IDs (deduplicated by a Redis set — repeat
+   ticks queue nothing twice), delivery claims an ID atomically into a
+   processing list and acks it only after the row is marked sent, and
+   un-acked claims from a crashed worker are recovered to pending on
+   the next run. Only IDs travel through the queue — never an email
+   address. Delivery is at-least-once; the outbox makes that safe,
+   because the drain step only sends rows still `due` and marks them
+   sent after the notifier accepts. The Redis implementation is tested
+   against a fake client with identical list/set semantics and the
+   contract end-to-end via an in-memory implementation of the same
+   interface; a live Redis round-trip is still to be verified.
 3. **Agent chat** (`services/agent_chat.py` + `routers/agent.py`) —
    `POST /agent/chat`, authenticated and rate-limited, messages never
    persisted. Guardrails run in code before any planner: document
@@ -199,12 +212,13 @@ DSO disclaimer). Each is listed in the README limitations.
 
 ## Numbers you can safely cite
 
-- 68 backend tests passing (including the 56-case agent eval set) (auth + session rotation/reuse detection,
+- 76 backend tests passing (including the 56-case agent eval set) (auth + session rotation/reuse detection,
   agent-tool validation/ownership/confirmation guardrails,
   chat refusal/escalation guardrails,
   CRUD + ownership isolation, status boundaries, leap-year/month-clamping,
   reminder lifecycle + idempotent worker, scheduler per-user timezone
-  dates + restart idempotency + failed-tick survival, iCal output/escaping, privacy
+  dates + restart idempotency + failed-tick survival, reminder queue
+  dedupe/claim/ack/release/crash-recovery + exactly-once drain, iCal output/escaping, privacy
   schema/API enforcement, security regressions from the 2026-12-14 audit)
 - 11 frontend tests passing (Vitest: chat starter questions cover each
   planner intent and never request a document number, send guard mirrors

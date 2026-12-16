@@ -91,39 +91,51 @@ def process_due_reminders(
     rows = db.scalars(query).all()
     sent = 0
     for row in rows:
-        document = db.get(Document, row.document_id)
-        owner = db.get(User, row.user_id)
-        if document is None or owner is None:
-            row.status = ReminderStatus.cancelled.value
-            continue
-        label = document.label or document.type.replace("_", " ").title()
-        days = (document.expiry_date - today).days
-        when = (
-            f"expires in {days} day(s) on {document.expiry_date.isoformat()}"
-            if days >= 0
-            else f"expired on {document.expiry_date.isoformat()}"
-        )
-        try:
-            notifier.notify(
-                to_email=owner.email,
-                subject=f"StayValid: {label} {when}",
-                body=(
-                    f"Your {label} {when}. "
-                    "Open StayValid for renewal guidance, and confirm "
-                    "next steps with your DSO."
-                ),
-            )
-        except Exception:
-            # Delivery failed (e.g. provider down after retries):
-            # leave the row due for the next run and keep going —
-            # never mark it sent, never lose the rest of the batch.
-            # Log the reminder id only, never the recipient or body.
-            logger.warning(
-                "reminder %d delivery failed; left due for retry", row.id
-            )
-            continue
-        row.status = ReminderStatus.sent.value
-        row.sent_at = datetime.now(timezone.utc)
-        sent += 1
+        if deliver_reminder(db, row, today, notifier):
+            sent += 1
     db.commit()
     return sent
+
+
+def deliver_reminder(
+    db: Session, row: Reminder, today: date, notifier: Notifier
+) -> bool:
+    """Deliver one due reminder; mark it sent only on acceptance.
+
+    Returns True when the reminder was sent. On a delivery error the
+    row stays ``due`` (retryable) and False is returned — the caller
+    decides whether to continue the batch (direct path) or release
+    the queue claim (queue path). A row whose document or owner has
+    vanished is cancelled and returns False. The caller commits.
+    """
+    document = db.get(Document, row.document_id)
+    owner = db.get(User, row.user_id)
+    if document is None or owner is None:
+        row.status = ReminderStatus.cancelled.value
+        return False
+    label = document.label or document.type.replace("_", " ").title()
+    days = (document.expiry_date - today).days
+    when = (
+        f"expires in {days} day(s) on {document.expiry_date.isoformat()}"
+        if days >= 0
+        else f"expired on {document.expiry_date.isoformat()}"
+    )
+    try:
+        notifier.notify(
+            to_email=owner.email,
+            subject=f"StayValid: {label} {when}",
+            body=(
+                f"Your {label} {when}. "
+                "Open StayValid for renewal guidance, and confirm "
+                "next steps with your DSO."
+            ),
+        )
+    except Exception:
+        # Delivery failed (e.g. provider down after retries): leave
+        # the row due for the next run — never mark it sent. Log the
+        # reminder id only, never the recipient or body.
+        logger.warning("reminder %d delivery failed; left due for retry", row.id)
+        return False
+    row.status = ReminderStatus.sent.value
+    row.sent_at = datetime.now(timezone.utc)
+    return True
