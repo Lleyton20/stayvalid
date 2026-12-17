@@ -35,7 +35,7 @@ from typing import Callable, Protocol
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..models import Reminder, ReminderStatus, User
+from ..models import Reminder, ReminderChannel, ReminderStatus, User
 from .notifier import Notifier
 from .reminders import deliver_reminder, refresh_due
 
@@ -181,6 +181,11 @@ def enqueue_due(
         query = query.where(Reminder.user_id == user_id)
     queued = 0
     for row in db.scalars(query).all():
+        owner = db.get(User, row.user_id)
+        if owner is not None and owner.reminder_channel != ReminderChannel.email.value:
+            # In-app only: never queued for email delivery; the row
+            # stays due and visible in the student's dashboard.
+            continue
         if queue.enqueue(row.id):
             queued += 1
     db.commit()
@@ -217,6 +222,11 @@ def drain_queue(
             continue
         owner = db.get(User, row.user_id)
         if owner is None:
+            queue.ack(reminder_id)
+            continue
+        if owner.reminder_channel != ReminderChannel.email.value:
+            # Queued before the student switched to in-app only: ack
+            # (forget the claim) without sending; the row stays due.
             queue.ack(reminder_id)
             continue
         if deliver_reminder(db, row, today_for(owner), notifier):

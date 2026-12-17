@@ -59,3 +59,21 @@ def _apply_lightweight_migrations() -> None:
                     "VARCHAR(64) NOT NULL DEFAULT 'UTC'"
                 )
             )
+    if "reminder_channel" not in columns:
+        with engine.begin() as conn:
+            conn.execute(
+                text(
+                    "ALTER TABLE users ADD COLUMN reminder_channel "
+                    "VARCHAR(20) NOT NULL DEFAULT 'email'"
+                )
+            )
+    if "quiet_start" not in columns:
+        with engine.begin() as conn:
+            conn.execute(
+                text("ALTER TABLE users ADD COLUMN quiet_start VARCHAR(5)")
+            )
+    if "quiet_end" not in columns:
+        with engine.begin() as conn:
+            conn.execute(
+                text("ALTER TABLE users ADD COLUMN quiet_end VARCHAR(5)")
+            )

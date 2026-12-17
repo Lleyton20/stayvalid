@@ -137,9 +137,24 @@ Features:
    server round-trip (the implementation is contract-tested against
    a fake client; no Redis server exists in the build environment)
    and running it deployed (Phase C).
-4. **Reminder preferences that respect students** — channel choice, quiet
-   hours, snooze/acknowledge ("I renewed it" updates the date and stops
-   the nagging), escalation tone as expiry nears.
+4. **Reminder preferences that respect students** — ✅ implemented
+   2026-12-17 (API level): channel choice (`users.reminder_channel`:
+   `email` default or `in_app` — in-app students are never emailed,
+   enforced in the direct worker, the queue's enqueue + drain, and
+   `deliver_reminder` itself), quiet hours (`quiet_start`/`quiet_end`
+   "HH:MM" in the student's own timezone, overnight windows wrap
+   midnight; the scheduler skips a student inside their window and
+   delivers on the first tick after it ends), snooze
+   (`POST /reminders/{id}/snooze`, 1–30 days from today), and
+   acknowledge (`POST /reminders/{id}/acknowledge` — with a new
+   future expiry date it updates the document and regenerates the
+   schedule; without one it marks the document's open reminders
+   `acknowledged`, a new status that keeps the history). Verified
+   live against the seeded demo account (snooze → +7 days pending;
+   acknowledge with renewal stopped 6 reminders and rescheduled;
+   in-app process sent 0, switching back to email sent 6). Remaining
+   before "done": dashboard controls for these settings (Phase D
+   polish) and escalation tone as expiry nears.
 5. **WhatsApp channel — design first, build when approved.** Design doc:
    Twilio vs Meta WhatsApp Cloud API, opt-in flow (saved contact, explicit
    consent), template-message rules for proactive reminders (24-hour window,

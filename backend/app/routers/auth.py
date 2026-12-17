@@ -40,6 +40,9 @@ def _user_out(user: User) -> UserOut:
         display_name=user.display_name,
         reminder_offsets=user.offsets,
         timezone=user.timezone or "UTC",
+        reminder_channel=user.reminder_channel or "email",
+        quiet_start=user.quiet_start,
+        quiet_end=user.quiet_end,
     )
 
 

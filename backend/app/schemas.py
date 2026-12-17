@@ -70,6 +70,9 @@ class UserOut(BaseModel):
     display_name: str
     reminder_offsets: list[int]
     timezone: str = "UTC"
+    reminder_channel: str = "email"
+    quiet_start: str | None = None
+    quiet_end: str | None = None
 
 
 class TokenOut(BaseModel):
@@ -155,6 +158,67 @@ class TimezoneSettingsIn(StrictModel):
                 "'America/Chicago' or 'UTC'."
             ) from None
         return value
+
+
+_HHMM = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
+
+
+class ReminderPreferencesIn(StrictModel):
+    """Channel choice + quiet hours (Phase B step 4).
+
+    Quiet hours are "HH:MM" local times in the student's own timezone;
+    the pair must be set together (or both null for no quiet hours),
+    and equal start/end is rejected — a zero-length window would be a
+    silent "never email me" the student did not ask for.
+    """
+
+    channel: str = Field(pattern=r"^(email|in_app)$")
+    quiet_start: str | None = None
+    quiet_end: str | None = None
+
+    @field_validator("quiet_start", "quiet_end")
+    @classmethod
+    def hhmm(cls, value: str | None) -> str | None:
+        if value is not None and not _HHMM.match(value):
+            raise ValueError("Quiet hours must be 'HH:MM' (24-hour).")
+        return value
+
+    @model_validator(mode="after")
+    def pair_together(self) -> "ReminderPreferencesIn":
+        if (self.quiet_start is None) != (self.quiet_end is None):
+            raise ValueError(
+                "Quiet hours need both a start and an end (or neither)."
+            )
+        if self.quiet_start is not None and self.quiet_start == self.quiet_end:
+            raise ValueError("Quiet-hours start and end must differ.")
+        return self
+
+
+class SnoozeIn(StrictModel):
+    days: int = Field(ge=1, le=30)
+
+
+class AcknowledgeIn(StrictModel):
+    """Confirm a renewal. With a new expiry date the document's date
+    is updated and a fresh reminder schedule is built from it; without
+    one, the document's open reminders are simply acknowledged (the
+    nagging stops, the rows stay as history)."""
+
+    new_expiry_date: date | None = None
+
+    @field_validator("new_expiry_date")
+    @classmethod
+    def sane_year(cls, value: date | None) -> date | None:
+        if value is not None and not (MIN_YEAR <= value.year <= MAX_YEAR):
+            raise ValueError(f"Year must be between {MIN_YEAR} and {MAX_YEAR}.")
+        return value
+
+
+class AcknowledgeOut(BaseModel):
+    document_id: int
+    expiry_date: date
+    reminders_stopped: int
+    rescheduled: bool
 
 
 class DashboardOut(BaseModel):

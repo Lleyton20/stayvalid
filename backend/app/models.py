@@ -32,6 +32,16 @@ class ReminderStatus(str, enum.Enum):
     due = "due"
     sent = "sent"
     cancelled = "cancelled"
+    # The student confirmed the renewal ("I renewed it"): the nagging
+    # stops, but the row stays as history instead of being deleted.
+    acknowledged = "acknowledged"
+
+
+class ReminderChannel(str, enum.Enum):
+    # Reminders are emailed when they come due (the default).
+    email = "email"
+    # No email is sent; due reminders wait in the dashboard instead.
+    in_app = "in_app"
 
 
 def _utcnow() -> datetime:
@@ -53,6 +63,16 @@ class User(Base):
     # scheduler computes "today" in the student's own timezone, so a
     # reminder flips due on their local date — not the server's.
     timezone: Mapped[str] = mapped_column(String(64), default="UTC")
+    # Reminder preferences (Phase B step 4): which channel reminders
+    # use, and an optional local quiet-hours window ("HH:MM" in the
+    # student's own timezone) during which email delivery is deferred
+    # to the next scheduler tick outside the window. Both quiet fields
+    # are set together or both are null (no quiet hours).
+    reminder_channel: Mapped[str] = mapped_column(
+        String(20), default=ReminderChannel.email.value
+    )
+    quiet_start: Mapped[str | None] = mapped_column(String(5), nullable=True)
+    quiet_end: Mapped[str | None] = mapped_column(String(5), nullable=True)
     # Bumped to invalidate every outstanding access token at once
     # (logout-everywhere, future password change). Access JWTs carry
     # the version they were minted with; deps.py rejects stale ones.

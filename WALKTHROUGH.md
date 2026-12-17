@@ -49,6 +49,25 @@ Three layers, each with one job:
    against a fake client with identical list/set semantics and the
    contract end-to-end via an in-memory implementation of the same
    interface; a live Redis round-trip is still to be verified.
+   **Preferences** (Phase B step 4) make delivery respect the student:
+   `users.reminder_channel` (`email` default, or `in_app` — never
+   emailed, due rows wait in the dashboard) is enforced at every layer
+   that could send — the direct worker skips, the queue never enqueues
+   and acks-without-sending if a student switched after enqueueing,
+   and `deliver_reminder` itself refuses — so no code path can email
+   an in-app student. Quiet hours (`users.quiet_start`/`quiet_end`,
+   "HH:MM" local to the student's timezone, overnight windows wrap
+   midnight) are checked per user in the scheduler tick: a student
+   inside their window is skipped entirely and their reminders go out
+   on the first tick after it ends. Snooze moves one open reminder to
+   today + N days (1–30) — from today, not from the old date, so
+   snoozing a week-late nudge never lands in the past. Acknowledge is
+   the "I renewed it" action: with a new (future) expiry date it
+   updates the document and regenerates the schedule; without one it
+   marks the document's open reminders `acknowledged` — a distinct
+   status, so history shows the student confirmed, not that the
+   system gave up. All three actions are API-level today; dashboard
+   buttons are Phase D polish, stated plainly in the README.
 3. **Agent chat** (`services/agent_chat.py` + `routers/agent.py`) —
    `POST /agent/chat`, authenticated and rate-limited, messages never
    persisted. Guardrails run in code before any planner: document
@@ -212,13 +231,16 @@ DSO disclaimer). Each is listed in the README limitations.
 
 ## Numbers you can safely cite
 
-- 76 backend tests passing (including the 56-case agent eval set) (auth + session rotation/reuse detection,
+- 91 backend tests passing (including the 56-case agent eval set) (auth + session rotation/reuse detection,
   agent-tool validation/ownership/confirmation guardrails,
   chat refusal/escalation guardrails,
   CRUD + ownership isolation, status boundaries, leap-year/month-clamping,
   reminder lifecycle + idempotent worker, scheduler per-user timezone
   dates + restart idempotency + failed-tick survival, reminder queue
-  dedupe/claim/ack/release/crash-recovery + exactly-once drain, iCal output/escaping, privacy
+  dedupe/claim/ack/release/crash-recovery + exactly-once drain, reminder
+  preferences (quiet-hours windows incl. overnight wrap, in-app channel
+  never emailed or queued, snooze, acknowledge with/without renewal),
+  iCal output/escaping, privacy
   schema/API enforcement, security regressions from the 2026-12-14 audit)
 - 11 frontend tests passing (Vitest: chat starter questions cover each
   planner intent and never request a document number, send guard mirrors

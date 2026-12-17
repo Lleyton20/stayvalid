@@ -64,7 +64,7 @@ to matter and plain-language guidance on where renewal actually happens.
   `expired`, computed date-to-date so timezone and time-of-day never flip a
   status early; travel-signature expiry helper (12 months, 6 on OPT)
 - **Reminders** — configurable offsets per user, stored in an outbox with
-  pending/due/sent states and an idempotent worker. Delivery is pluggable:
+  pending/due/sent/acknowledged states and an idempotent worker. Delivery is pluggable:
   console for local/demo, or real email over SMTP (`STAYVALID_NOTIFIER=email`,
   credentials only from the environment) with retry-and-backoff — a reminder
   is marked sent only after the provider accepts it, and a failed delivery
@@ -114,6 +114,35 @@ to matter and plain-language guidance on where renewal actually happens.
   verified end-to-end through the in-memory implementation; a live
   Redis server round-trip has not been run yet (no Redis server in
   the build environment).
+- **Reminder preferences** — reminders respect the student (Phase B
+  step 4, `PUT /settings/preferences`). Channel choice: `email`
+  (default) or `in_app` — in-app-only students are never emailed; due
+  reminders wait in the dashboard instead, enforced in the direct
+  worker, the queue's enqueue and drain, and the delivery function
+  itself. Quiet hours: an optional local window (e.g. 22:00–07:00 in
+  the student's own timezone, overnight windows wrap midnight) defers
+  delivery to the first scheduler tick after the window ends. Snooze
+  (`POST /reminders/{id}/snooze`, 1–30 days from today) pushes one
+  nudge out; acknowledge (`POST /reminders/{id}/acknowledge`) is the
+  "I renewed it" button — with a new expiry date it updates the
+  document and rebuilds its schedule, without one it marks the
+  document's open reminders `acknowledged` and stops the nagging
+  (rows stay as history, never deleted). Real run against the seeded
+  demo account:
+
+  ```text
+  PUT /settings/preferences {"channel":"in_app","quiet_start":"22:00","quiet_end":"07:00"}
+  → reminder_channel=in_app, quiet 22:00–07:00
+  POST /reminders/19/snooze {"days":7}
+  → remind_on 2026-12-24, status pending        (was due)
+  POST /reminders/20/acknowledge {"new_expiry_date":"2027-12-13"}
+  → {"document_id":4,"expiry_date":"2027-12-13","reminders_stopped":6,"rescheduled":true}
+  POST /reminders/process   (channel still in_app)  → {"sent":0}
+  PUT /settings/preferences {"channel":"email", ...} → POST /reminders/process → {"sent":6}
+  ```
+
+  Honest note: preferences, snooze, and acknowledge are API-level
+  today — dashboard buttons land with the Phase D polish pass.
 - **Renewal guidance** — generic, factual next steps per document type, with
   a clear "not legal/immigration advice — confirm with your DSO" disclaimer
 - **Dashboard** — urgency-sorted timeline + status summary counts
@@ -286,6 +315,9 @@ cookies + HSTS.
 | GET | `/reminders` | ✓ | Reminder outbox for the user |
 | PUT | `/settings/reminders` | ✓ | Set reminder offsets (days before expiry) |
 | PUT | `/settings/timezone` | ✓ | Set your IANA timezone (scheduler computes your local date from it) |
+| PUT | `/settings/preferences` | ✓ | Set reminder channel (`email`/`in_app`) + quiet hours |
+| POST | `/reminders/{id}/snooze` | ✓ | Push one open reminder 1–30 days out |
+| POST | `/reminders/{id}/acknowledge` | ✓ | "I renewed it" — optionally set the new expiry and re-schedule |
 | POST | `/reminders/process` | ✓ | Run the outbox worker for your reminders (the scheduler worker runs it globally) |
 | GET | `/export/ical` | ✓ | Download `.ics` of expiry + reminder dates |
 | GET | `/guidance/{type}` | – | Generic renewal guidance + disclaimer |
@@ -339,7 +371,7 @@ cookies + HSTS.
 ## Tests
 
 ```bash
-cd backend && python -m pytest -q   # 76 tests (incl. the 56-case agent eval set): auth, CRUD, status edges, reminders, email delivery + worker failure handling, scheduler timezones + restart idempotency, reminder queue dedupe/claim/ack/recovery, iCal, privacy, security regressions, agent tools + chat guardrails
+cd backend && python -m pytest -q   # 91 tests (incl. the 56-case agent eval set): auth, CRUD, status edges, reminders, email delivery + worker failure handling, scheduler timezones + restart idempotency, reminder queue dedupe/claim/ack/recovery, reminder preferences (channel, quiet hours, snooze, acknowledge), iCal, privacy, security regressions, agent tools + chat guardrails
 cd frontend && npm test             # 11 tests: chat panel logic — starter questions, send guard, guardrail labels, message handling
 cd frontend && npm run build        # typecheck + production build
 ```

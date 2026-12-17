@@ -39,8 +39,8 @@ from .reminders import process_due_reminders
 logger = logging.getLogger("stayvalid.scheduler")
 
 
-def local_today(now_utc: datetime, tz_name: str | None) -> date:
-    """The calendar date in ``tz_name`` at instant ``now_utc``.
+def local_now(now_utc: datetime, tz_name: str | None) -> datetime:
+    """Instant ``now_utc`` expressed in ``tz_name``.
 
     An unknown or missing timezone falls back to UTC — a bad stored
     value must never crash the worker or silently shift a reminder.
@@ -54,7 +54,37 @@ def local_today(now_utc: datetime, tz_name: str | None) -> date:
     except (ZoneInfoNotFoundError, ValueError, KeyError):
         logger.warning("unknown timezone %r; falling back to UTC", tz_name)
         zone = ZoneInfo("UTC")
-    return now_utc.astimezone(zone).date()
+    return now_utc.astimezone(zone)
+
+
+def local_today(now_utc: datetime, tz_name: str | None) -> date:
+    """The calendar date in ``tz_name`` at instant ``now_utc``."""
+    return local_now(now_utc, tz_name).date()
+
+
+def _hhmm(value: str) -> int:
+    """Minutes since midnight for a validated "HH:MM" string."""
+    hours, minutes = value.split(":")
+    return int(hours) * 60 + int(minutes)
+
+
+def in_quiet_hours(
+    moment: datetime, quiet_start: str | None, quiet_end: str | None
+) -> bool:
+    """True when ``moment``'s local time is inside the quiet window.
+
+    The window is [start, end) in the student's own timezone. A
+    window whose start is after its end wraps midnight (22:00–07:00
+    is the normal case: quiet overnight). No pair — or an equal pair,
+    which the settings API rejects — means no quiet hours.
+    """
+    if not quiet_start or not quiet_end or quiet_start == quiet_end:
+        return False
+    start, end = _hhmm(quiet_start), _hhmm(quiet_end)
+    now_minutes = moment.hour * 60 + moment.minute
+    if start < end:
+        return start <= now_minutes < end
+    return now_minutes >= start or now_minutes < end
 
 
 def run_once(
@@ -75,10 +105,22 @@ def run_once(
     notifier = notifier or get_notifier()
     now = now_utc or datetime.now(timezone.utc)
     users = db.scalars(select(User)).all()
+    # Quiet hours (Phase B step 4): a student inside their quiet
+    # window is skipped entirely this tick — nothing is enqueued or
+    # sent; their reminders stay due and go out on the first tick
+    # after the window ends. Counts only are logged, never a user.
+    active_users = []
+    for user in users:
+        if in_quiet_hours(
+            local_now(now, user.timezone), user.quiet_start, user.quiet_end
+        ):
+            logger.info("scheduler tick: one user deferred by quiet hours")
+            continue
+        active_users.append(user)
     if queue is not None:
         from .queue import drain_queue, enqueue_due
 
-        for user in users:
+        for user in active_users:
             enqueue_due(
                 db, queue, local_today(now, user.timezone), user_id=user.id
             )
@@ -90,7 +132,7 @@ def run_once(
         )
         return {"sent": sent, "users": len(users)}
     sent = 0
-    for user in users:
+    for user in active_users:
         today = local_today(now, user.timezone)
         sent += process_due_reminders(
             db, today, notifier=notifier, user_id=user.id

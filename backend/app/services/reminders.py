@@ -6,7 +6,7 @@ from datetime import date, datetime, timedelta, timezone
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..models import Document, Reminder, ReminderStatus, User
+from ..models import Document, Reminder, ReminderChannel, ReminderStatus, User
 from .notifier import ConsoleNotifier, Notifier
 
 logger = logging.getLogger("stayvalid.reminders")
@@ -91,6 +91,11 @@ def process_due_reminders(
     rows = db.scalars(query).all()
     sent = 0
     for row in rows:
+        owner = db.get(User, row.user_id)
+        if owner is not None and owner.reminder_channel != ReminderChannel.email.value:
+            # In-app only: the reminder stays due and visible in the
+            # dashboard; no email is sent and nothing is marked sent.
+            continue
         if deliver_reminder(db, row, today, notifier):
             sent += 1
     db.commit()
@@ -112,6 +117,10 @@ def deliver_reminder(
     owner = db.get(User, row.user_id)
     if document is None or owner is None:
         row.status = ReminderStatus.cancelled.value
+        return False
+    if owner.reminder_channel != ReminderChannel.email.value:
+        # Defence in depth: even a direct caller must not email a
+        # student who chose in-app only. The row stays due.
         return False
     label = document.label or document.type.replace("_", " ").title()
     days = (document.expiry_date - today).days
@@ -139,3 +148,61 @@ def deliver_reminder(
     row.status = ReminderStatus.sent.value
     row.sent_at = datetime.now(timezone.utc)
     return True
+
+
+def snooze_reminder(
+    db: Session, row: Reminder, days: int, today: date
+) -> Reminder:
+    """Push one open reminder ``days`` into the future.
+
+    Snoozing counts from today (not from the old remind-on date): a
+    student who snoozes a reminder that came due last week wants the
+    nudge again in ``days`` days, not in the past. Only open reminders
+    (pending/due) can be snoozed — sent or acknowledged ones are
+    history. The caller commits.
+    """
+    if row.status not in (ReminderStatus.pending.value, ReminderStatus.due.value):
+        raise ValueError("Only an open reminder can be snoozed.")
+    row.remind_on = today + timedelta(days=days)
+    row.status = ReminderStatus.pending.value
+    db.flush()
+    return row
+
+
+def acknowledge_reminder(
+    db: Session,
+    row: Reminder,
+    today: date,
+    new_expiry_date: date | None = None,
+) -> tuple[Document, int, bool]:
+    """Confirm "I renewed it" for a reminder's document.
+
+    With ``new_expiry_date`` (must be in the future): the document's
+    expiry is updated and its reminders are regenerated from the new
+    date — the old open reminders are replaced by the fresh schedule.
+    Without one: every open reminder for the document is marked
+    ``acknowledged`` — the nagging stops, the rows stay as history.
+    Returns ``(document, reminders_stopped, rescheduled)``. The
+    caller commits.
+    """
+    document = db.get(Document, row.document_id)
+    if document is None:
+        raise ValueError("That reminder's document no longer exists.")
+    open_rows = [
+        r
+        for r in document.reminders
+        if r.status in (ReminderStatus.pending.value, ReminderStatus.due.value)
+    ]
+    if new_expiry_date is not None:
+        if new_expiry_date <= today:
+            raise ValueError("The new expiry date must be in the future.")
+        stopped = len(open_rows)
+        document.expiry_date = new_expiry_date
+        document.updated_at = datetime.now(timezone.utc)
+        db.flush()
+        regenerate_reminders(db, document, today)
+        return document, stopped, True
+    for open_row in open_rows:
+        open_row.status = ReminderStatus.acknowledged.value
+    db.flush()
+    return document, len(open_rows), False
