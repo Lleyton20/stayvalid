@@ -155,14 +155,22 @@ Features:
    in-app process sent 0, switching back to email sent 6). Remaining
    before "done": dashboard controls for these settings (Phase D
    polish) and escalation tone as expiry nears.
-5. **WhatsApp channel — design first, build when approved.** Design doc:
-   Twilio vs Meta WhatsApp Cloud API, opt-in flow (saved contact, explicit
-   consent), template-message rules for proactive reminders (24-hour window,
-   approved templates), per-message cost at pilot scale. *Honest blockers:*
-   a WhatsApp Business number, Meta/Twilio account verification, and
-   template approval are account/approval steps only Lleyton can complete;
-   the code interface (`WhatsAppNotifier` behind the same `Notifier`
-   protocol) can be built and tested with mocks before that.
+5. **WhatsApp channel — design first, build when approved.** — ✅ design
+   doc + code interface implemented 2026-12-17: `docs/WHATSAPP.md`
+   (Twilio vs Meta WhatsApp Cloud API — direct Cloud API chosen;
+   opt-in flow with explicit consent before any number is stored;
+   template-message rules for proactive reminders — 24-hour window,
+   approved templates; per-conversation cost structure at pilot
+   scale, no quoted figures) and `services/whatsapp.py`
+   (`WhatsAppNotifier`: real Cloud API template/text payloads,
+   injectable transport, retry with backoff, phone/template
+   validation, config factory failing fast without credentials;
+   20 tests against a fake transport). *Honest blockers, unchanged:*
+   a WhatsApp Business number, Meta business verification, and
+   template approval are account/approval steps only Lleyton can
+   complete (listed step-by-step in the design doc); until then
+   WhatsApp is not a selectable reminder channel, no phone number
+   is stored, and no live message has been sent.
 
 **Definition of done:** a due reminder arrives in a real inbox on schedule,
 exactly once, with a working acknowledge/renew flow; WhatsApp design doc

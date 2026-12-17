@@ -79,6 +79,18 @@ class Settings:
     # in-process, for demos and tests.
     queue: str = os.getenv("STAYVALID_QUEUE", "direct")
     redis_url: str = os.getenv("STAYVALID_REDIS_URL", "")
+    # WhatsApp channel (Phase B step 5): Meta Cloud API credentials,
+    # env only, never in the repo. The notifier interface exists and
+    # is tested with a fake transport, but WhatsApp is not a selectable
+    # reminder channel until the opt-in flow in docs/WHATSAPP.md is
+    # built and the Meta account steps are completed by the owner.
+    whatsapp_phone_number_id: str = os.getenv(
+        "STAYVALID_WHATSAPP_PHONE_NUMBER_ID", ""
+    )
+    whatsapp_access_token: str = os.getenv("STAYVALID_WHATSAPP_ACCESS_TOKEN", "")
+    whatsapp_max_attempts: int = int(
+        os.getenv("STAYVALID_WHATSAPP_MAX_ATTEMPTS", "3")
+    )
 
     @property
     def is_production(self) -> bool:

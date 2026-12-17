@@ -66,7 +66,22 @@ Three layers, each with one job:
    updates the document and regenerates the schedule; without one it
    marks the document's open reminders `acknowledged` — a distinct
    status, so history shows the student confirmed, not that the
-   system gave up. All three actions are API-level today; dashboard
+   system gave up. **WhatsApp** (Phase B step 5) is design + interface:
+   `docs/WHATSAPP.md` compares Meta's Cloud API with Twilio (direct
+   wins at pilot scale — one less vendor holding student numbers),
+   and `services/whatsapp.py` implements `WhatsAppNotifier` against
+   the real Cloud API contract: proactive reminders go out as
+   pre-approved *template* messages (the only shape WhatsApp allows
+   outside the 24-hour window after a student messages first),
+   parameters carry a label and a date only, the access token rides
+   in the Authorization header and never in a payload or log, and
+   delivery retries with backoff through an injectable transport —
+   the same test seam as the email notifier's SMTP factory. It is
+   deliberately **not** a selectable channel yet: no phone number is
+   stored and there is no opt-in flow, because a number is sensitive
+   data that is only collected with explicit consent once the Meta
+   business account, number, and template are approved — steps only
+   the project owner can complete, listed in the design doc. All three actions are API-level today; dashboard
    buttons are Phase D polish, stated plainly in the README.
 3. **Agent chat** (`services/agent_chat.py` + `routers/agent.py`) —
    `POST /agent/chat`, authenticated and rate-limited, messages never

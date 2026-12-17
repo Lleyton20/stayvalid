@@ -143,6 +143,26 @@ to matter and plain-language guidance on where renewal actually happens.
 
   Honest note: preferences, snooze, and acknowledge are API-level
   today — dashboard buttons land with the Phase D polish pass.
+- **WhatsApp channel (design + interface)** — Phase B step 5.
+  `docs/WHATSAPP.md` is the design doc: Meta WhatsApp Cloud API vs
+  Twilio (direct Cloud API chosen — at pilot scale Twilio's markup
+  buys little and adds a vendor holding student numbers), the
+  opt-in/consent flow, the 24-hour-window and pre-approved-template
+  rules that shape proactive messaging, per-conversation cost
+  structure at pilot scale, and the account steps only the project
+  owner can complete. The code interface is real and tested:
+  `WhatsAppNotifier` builds genuine Cloud API template payloads
+  (label + expiry date parameters only — dates, not documents),
+  sends through an injectable transport (default: HTTPS POST to the
+  Graph API, token in the Authorization header only), retries with
+  exponential backoff, and validates phone/template before any send;
+  the config factory fails fast when credentials are missing.
+
+  Honest note: WhatsApp is **not** a selectable reminder channel
+  yet and no phone number is stored anywhere — that waits for the
+  opt-in flow and Meta's account/template approvals (see
+  `docs/WHATSAPP.md`). Tests drive a fake transport; no live
+  WhatsApp message has been sent.
 - **Renewal guidance** — generic, factual next steps per document type, with
   a clear "not legal/immigration advice — confirm with your DSO" disclaimer
 - **Dashboard** — urgency-sorted timeline + status summary counts
@@ -359,7 +379,12 @@ cookies + HSTS.
   an interval in each student's timezone; the Redis-backed queue
   (Phase B step 3) is implemented and contract-tested but not yet
   live-verified against a real Redis server, and nothing is deployed
-  anywhere yet. Push delivery does not exist.
+  anywhere yet. Push delivery does not exist. WhatsApp delivery is
+  interface + design doc only (Phase B step 5): the notifier is
+  tested against a fake transport, no live message has been sent,
+  and the channel cannot be selected until the opt-in flow and
+  Meta's account/template approvals are done — see
+  `docs/WHATSAPP.md`.
 - No password reset flow or MFA yet (ROADMAP Phase C).
 - Guidance content is US F-1 focused; other visa types/countries would need
   their own reviewed content.
@@ -371,7 +396,7 @@ cookies + HSTS.
 ## Tests
 
 ```bash
-cd backend && python -m pytest -q   # 91 tests (incl. the 56-case agent eval set): auth, CRUD, status edges, reminders, email delivery + worker failure handling, scheduler timezones + restart idempotency, reminder queue dedupe/claim/ack/recovery, reminder preferences (channel, quiet hours, snooze, acknowledge), iCal, privacy, security regressions, agent tools + chat guardrails
+cd backend && python -m pytest -q   # 111 tests (incl. the 56-case agent eval set): auth, CRUD, status edges, reminders, email delivery + worker failure handling, scheduler timezones + restart idempotency, reminder queue dedupe/claim/ack/recovery, reminder preferences (channel, quiet hours, snooze, acknowledge), WhatsApp notifier payloads/validation/retries, iCal, privacy, security regressions, agent tools + chat guardrails
 cd frontend && npm test             # 11 tests: chat panel logic — starter questions, send guard, guardrail labels, message handling
 cd frontend && npm run build        # typecheck + production build
 ```
