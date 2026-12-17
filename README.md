@@ -163,6 +163,23 @@ to matter and plain-language guidance on where renewal actually happens.
   opt-in flow and Meta's account/template approvals (see
   `docs/WHATSAPP.md`). Tests drive a fake transport; no live
   WhatsApp message has been sent.
+- **Docker Compose full stack** (Phase C step 1) — the whole app runs
+  with one command (`docker compose up --build`, then
+  http://localhost:5173): Postgres 17 for data (named volume), Redis 7
+  for the reminder queue, the FastAPI backend (pinned
+  `python:3.12-slim`, non-root, `/health` healthcheck), the scheduler
+  worker as its own service, and the React frontend built and served
+  by nginx, which proxies `/api/` to the backend exactly like the
+  Vite dev proxy. Postgres works through the existing SQLAlchemy
+  layer — `psycopg2-binary` is pinned, `postgres://` URLs from hosts
+  are normalized, and connections are pool-pre-pinged; the SQLite →
+  Postgres migration path is documented in `docs/DEPLOYMENT.md`.
+  Honest note: no Docker daemon exists in the build environment, so
+  the stack is validated statically (packaging tests assert the
+  pinned images, non-root user, healthchecks, and service wiring;
+  the Compose file parses with all five services) — the first
+  `docker compose up` on a machine with Docker is the live proof,
+  and StayValid is not hosted anywhere yet.
 - **Renewal guidance** — generic, factual next steps per document type, with
   a clear "not legal/immigration advice — confirm with your DSO" disclaimer
 - **Dashboard** — urgency-sorted timeline + status summary counts
@@ -288,7 +305,13 @@ history, and honest limitations.
 
 ## Quickstart
 
-Backend (Python 3.12):
+Full stack with Docker (backend, frontend, Postgres, Redis, worker):
+
+```bash
+docker compose up --build     # http://localhost:5173, API on :8000
+```
+
+Or run the pieces directly — Backend (Python 3.12):
 
 ```bash
 cd backend
@@ -378,8 +401,10 @@ cookies + HSTS.
   configured. The scheduler worker (Phase B step 2) runs the outbox on
   an interval in each student's timezone; the Redis-backed queue
   (Phase B step 3) is implemented and contract-tested but not yet
-  live-verified against a real Redis server, and nothing is deployed
-  anywhere yet. Push delivery does not exist. WhatsApp delivery is
+  live-verified against a real Redis server, and nothing is hosted
+  yet — the Docker Compose stack (Phase C step 1) is packaged and
+  statically validated but has not run on a Docker host or been
+  deployed. Push delivery does not exist. WhatsApp delivery is
   interface + design doc only (Phase B step 5): the notifier is
   tested against a fake transport, no live message has been sent,
   and the channel cannot be selected until the opt-in flow and
@@ -396,7 +421,7 @@ cookies + HSTS.
 ## Tests
 
 ```bash
-cd backend && python -m pytest -q   # 111 tests (incl. the 56-case agent eval set): auth, CRUD, status edges, reminders, email delivery + worker failure handling, scheduler timezones + restart idempotency, reminder queue dedupe/claim/ack/recovery, reminder preferences (channel, quiet hours, snooze, acknowledge), WhatsApp notifier payloads/validation/retries, iCal, privacy, security regressions, agent tools + chat guardrails
+cd backend && python -m pytest -q   # 118 tests (incl. the 56-case agent eval set): auth, CRUD, status edges, reminders, email delivery + worker failure handling, scheduler timezones + restart idempotency, reminder queue dedupe/claim/ack/recovery, reminder preferences (channel, quiet hours, snooze, acknowledge), WhatsApp notifier payloads/validation/retries, deployment packaging (Docker/Compose/Postgres wiring), iCal, privacy, security regressions, agent tools + chat guardrails
 cd frontend && npm test             # 11 tests: chat panel logic — starter questions, send guard, guardrail labels, message handling
 cd frontend && npm run build        # typecheck + production build
 ```

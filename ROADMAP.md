@@ -187,9 +187,19 @@ committed with costs and approval steps named.
 StayValid is a demo; after it, it's a product.*
 
 Features:
-1. **Docker Compose full stack** — backend, frontend, Postgres, Redis;
-   one command locally, same images in production. SQLite→Postgres via the
-   existing SQLAlchemy layer; migration path documented and tested.
+1. **Docker Compose full stack** — ✅ implemented 2026-12-17:
+   `docker-compose.yml` runs Postgres 17 (named volume), Redis 7
+   (append-only), the backend (pinned `python:3.12-slim`, non-root,
+   `/health` healthcheck), the scheduler worker as its own service,
+   and the frontend (Node build → nginx, which proxies `/api/` to the
+   backend like the Vite dev proxy). Postgres runs through the
+   existing SQLAlchemy layer: `psycopg2-binary` pinned, `postgres://`
+   URLs normalized, `pool_pre_ping` on; the SQLite→Postgres migration
+   path is documented in `docs/DEPLOYMENT.md`. Remaining before
+   "done": a live `docker compose up` run (no Docker daemon exists in
+   the build environment — validation was static: 7 packaging tests +
+   Compose YAML parse, all five services present) and the hosted
+   deployment itself (step 2).
 2. **Hosted deployment** — a small cloud host (GCP or equivalent) with
    HTTPS, env-managed secrets, health endpoint wired to uptime checks,
    structured logs. Domain optional; a stable URL is not.

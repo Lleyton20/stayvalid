@@ -8,12 +8,26 @@ class Base(DeclarativeBase):
     pass
 
 
+def normalize_database_url(url: str) -> str:
+    """Accept the spellings hosts actually hand out.
+
+    Some Postgres providers still give ``postgres://`` URLs, which
+    SQLAlchemy 2 rejects; rewrite that scheme to ``postgresql://``.
+    Everything else passes through unchanged.
+    """
+    if url.startswith("postgres://"):
+        return "postgresql://" + url[len("postgres://") :]
+    return url
+
+
+DATABASE_URL = normalize_database_url(settings.database_url)
+
 connect_args = (
-    {"check_same_thread": False}
-    if settings.database_url.startswith("sqlite")
-    else {}
+    {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
 )
-engine = create_engine(settings.database_url, connect_args=connect_args)
+# pool_pre_ping keeps long-lived API/worker processes from handing
+# out a connection Postgres closed while idle.
+engine = create_engine(DATABASE_URL, connect_args=connect_args, pool_pre_ping=True)
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
 
 

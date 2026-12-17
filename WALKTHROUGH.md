@@ -238,6 +238,23 @@ quirk: "What is the weather tomorrow?" routed to the documents tool
 because the router keys on "what" — the case now uses a clean fallback
 phrasing, and the quirk is documented rather than hidden.
 
+**"How is it deployed?"**
+Packaged, not yet hosted — and the README says so. Phase C step 1 is a
+Docker Compose stack (`docker compose up --build`): Postgres 17 on a
+named volume, Redis 7 for the queue, the backend as a pinned non-root
+Python image with a `/health` healthcheck, the scheduler as its own
+service running the same image, and the frontend built by Node and
+served by nginx, which proxies `/api/` to the backend with the prefix
+stripped — the exact contract the Vite dev proxy already used, so no
+frontend code changed. Postgres needed no app rewrite: SQLAlchemy
+already abstracted the database, so the work was the pinned
+`psycopg2-binary` driver, normalizing the `postgres://` scheme some
+hosts still hand out, and `pool_pre_ping` so idle-closed connections
+are not handed to requests. Honest limits: no Docker daemon exists in
+the build environment, so the stack is proven by packaging tests and
+a Compose parse, not a live `up` run; backups/restore and the hosted
+deployment are the next Phase C steps.
+
 **"What did you deliberately not build?"**
 A live-verified email send (needs provider credentials; the scheduler
 worker itself is built and tested, just not deployed yet), password reset, document uploads (by design — never),
@@ -246,7 +263,7 @@ DSO disclaimer). Each is listed in the README limitations.
 
 ## Numbers you can safely cite
 
-- 91 backend tests passing (including the 56-case agent eval set) (auth + session rotation/reuse detection,
+- 118 backend tests passing (including the 56-case agent eval set) (auth + session rotation/reuse detection,
   agent-tool validation/ownership/confirmation guardrails,
   chat refusal/escalation guardrails,
   CRUD + ownership isolation, status boundaries, leap-year/month-clamping,
@@ -255,6 +272,8 @@ DSO disclaimer). Each is listed in the README limitations.
   dedupe/claim/ack/release/crash-recovery + exactly-once drain, reminder
   preferences (quiet-hours windows incl. overnight wrap, in-app channel
   never emailed or queued, snooze, acknowledge with/without renewal),
+  deployment packaging (pinned images, non-root backend, Compose
+  Postgres/Redis wiring, database-URL normalization),
   iCal output/escaping, privacy
   schema/API enforcement, security regressions from the 2026-12-14 audit)
 - 11 frontend tests passing (Vitest: chat starter questions cover each

@@ -1,0 +1,79 @@
+# StayValid full stack — one command: docker compose up --build
+#
+# Services: Postgres (data), Redis (reminder queue), backend API,
+# the reminder scheduler worker, and the nginx-served frontend.
+# Open http://localhost:5173 when it is up (demo account is enabled
+# in this local stack; see docs/DEPLOYMENT.md before exposing it).
+#
+# Secrets come from the shell environment / .env — never commit real
+# values. The defaults below are throwaway local-development values.
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-stayvalid}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-stayvalid-dev-password}
+      POSTGRES_DB: ${POSTGRES_DB:-stayvalid}
+    volumes:
+      - stayvalid-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-stayvalid} -d ${POSTGRES_DB:-stayvalid}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - stayvalid-redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    build: ./backend
+    environment:
+      STAYVALID_ENV: ${STAYVALID_ENV:-development}
+      STAYVALID_SECRET_KEY: ${STAYVALID_SECRET_KEY:-dev-only-secret-change-me-0123456789}
+      STAYVALID_DATABASE_URL: postgresql://${POSTGRES_USER:-stayvalid}:${POSTGRES_PASSWORD:-stayvalid-dev-password}@db:5432/${POSTGRES_DB:-stayvalid}
+      STAYVALID_REDIS_URL: redis://redis:6379/0
+      STAYVALID_QUEUE: redis
+      STAYVALID_CORS_ORIGINS: http://localhost:5173,http://127.0.0.1:5173
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+
+  worker:
+    build: ./backend
+    command: ["python", "-m", "app.worker"]
+    environment:
+      STAYVALID_ENV: ${STAYVALID_ENV:-development}
+      STAYVALID_SECRET_KEY: ${STAYVALID_SECRET_KEY:-dev-only-secret-change-me-0123456789}
+      STAYVALID_DATABASE_URL: postgresql://${POSTGRES_USER:-stayvalid}:${POSTGRES_PASSWORD:-stayvalid-dev-password}@db:5432/${POSTGRES_DB:-stayvalid}
+      STAYVALID_REDIS_URL: redis://redis:6379/0
+      STAYVALID_QUEUE: redis
+      STAYVALID_NOTIFIER: ${STAYVALID_NOTIFIER:-console}
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  frontend:
+    build: ./frontend
+    depends_on:
+      - backend
+    ports:
+      - "5173:80"
+
+volumes:
+  stayvalid-pgdata:
+  stayvalid-redisdata:
