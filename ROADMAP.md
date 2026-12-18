@@ -218,9 +218,17 @@ Features:
    environment) and scheduled backups on a host (waits for step 2).
 4. **Trust pages** — privacy policy (dates-not-documents in plain English),
    terms, and the DSO disclaimer as first-class pages, linked from signup.
-5. **Account deletion + data export** — a student can download everything
-   StayValid holds about them (it should fit on one page — that's the point)
-   and delete their account completely.
+5. **Account deletion + data export** — ✅ implemented 2026-12-18
+   (API level): `GET /account/export` returns one JSON file with the
+   account settings, every tracked date, and every reminder — and
+   deliberately no credential material (no password hash, no session
+   hashes). `DELETE /account` requires re-entering the account
+   password, then removes the user row and, by cascade, every
+   document, reminder, and refresh token; verified live (export of
+   the demo account: 6 documents / 36 reminders; wrong password →
+   401 with the account untouched; correct password → 204 and the
+   session is dead). Remaining before "done": dashboard buttons
+   (Phase D polish).
 6. **Production hardening** — password reset flow and MFA remain;
    session revocation, auth rate limiting, and dependency scanning in CI
    shipped early in the 2026-12-14 audit/hardening pass (see SECURITY.md).

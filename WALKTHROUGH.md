@@ -264,6 +264,23 @@ backup. The same file is the SQLite → Postgres data-migration route.
 Honest limits: the drill ran on SQLite (no Postgres server in the
 build environment), and backups are not scheduled on any host yet.
 
+**"Can a student take their data and leave?"**
+Yes — Phase C step 5, shipped 2026-12-18 at API level.
+`GET /account/export` returns one JSON file with the account
+settings, every tracked date, and every reminder — and deliberately
+no credential material: a password hash or a session-token hash in a
+downloaded file would turn that file into a secret, so both are
+excluded by construction in `services/account.py` and asserted
+absent in tests. `DELETE /account` requires re-entering the account
+password (a stolen access token alone cannot erase an account; wrong
+password → 401, account untouched, attempts rate-limited), then the
+user row is deleted and the schema's cascades remove every document,
+reminder, and refresh token with it. Verified live on the seeded
+demo account: export carried 6 documents and 36 reminders; a
+throwaway account deleted with the correct password returned 204
+and its session was dead immediately after. Honest limit: no
+dashboard buttons yet — those land with the Phase D polish pass.
+
 **"What did you deliberately not build?"**
 A live-verified email send (needs provider credentials; the scheduler
 worker itself is built and tested, just not deployed yet), password reset, document uploads (by design — never),
@@ -272,7 +289,7 @@ DSO disclaimer). Each is listed in the README limitations.
 
 ## Numbers you can safely cite
 
-- 124 backend tests passing (including the 56-case agent eval set) (auth + session rotation/reuse detection,
+- 129 backend tests passing (including the 56-case agent eval set) (auth + session rotation/reuse detection,
   agent-tool validation/ownership/confirmation guardrails,
   chat refusal/escalation guardrails,
   CRUD + ownership isolation, status boundaries, leap-year/month-clamping,
@@ -283,6 +300,9 @@ DSO disclaimer). Each is listed in the README limitations.
   never emailed or queued, snooze, acknowledge with/without renewal),
   deployment packaging (pinned images, non-root backend, Compose
   Postgres/Redis wiring, database-URL normalization),
+  account export/deletion (own data only, no password/session hashes
+  in the export, deletion gated on re-entering the password and
+  cascading to documents/reminders/sessions),
   iCal output/escaping, privacy
   schema/API enforcement, security regressions from the 2026-12-14 audit)
 - 11 frontend tests passing (Vitest: chat starter questions cover each

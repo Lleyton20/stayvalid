@@ -64,6 +64,12 @@ class LoginIn(StrictModel):
     password: str = Field(min_length=1, max_length=128)
 
 
+class AccountDeleteIn(StrictModel):
+    """Deleting an account requires re-proving the password."""
+
+    password: str = Field(min_length=1, max_length=128)
+
+
 class UserOut(BaseModel):
     id: int
     email: str

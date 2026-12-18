@@ -201,6 +201,24 @@ to matter and plain-language guidance on where renewal actually happens.
   is still unproven. Backup files hold email addresses and password
   hashes — store them like secrets. Scheduling/automation of backups
   on a host waits for the hosted deployment (step 2).
+- **Account export + deletion** (Phase C step 5) — `GET /account/export`
+  downloads everything StayValid holds about you as one JSON file:
+  account settings, every tracked date, and every reminder. It
+  deliberately excludes credential material — no password hash, no
+  session-token hashes — and StayValid stores no document numbers to
+  export in the first place. `DELETE /account` erases the account
+  completely (documents, reminders, and sessions go with it), and
+  because a stolen access token must not be able to erase an account,
+  deletion requires re-entering the account password. Real run:
+
+  ```text
+  GET /account/export (demo account) → 200, 6 documents, 36 reminders
+  DELETE /account {"password": "wrong"} → 401, account untouched
+  DELETE /account {"password": "correct"} → 204; /auth/me after → 401
+  ```
+
+  Honest note: export and deletion are API-level today — dashboard
+  buttons land with the Phase D polish pass.
 - **Renewal guidance** — generic, factual next steps per document type, with
   a clear "not legal/immigration advice — confirm with your DSO" disclaimer
 - **Dashboard** — urgency-sorted timeline + status summary counts
@@ -384,6 +402,8 @@ cookies + HSTS.
 | POST | `/reminders/{id}/acknowledge` | ✓ | "I renewed it" — optionally set the new expiry and re-schedule |
 | POST | `/reminders/process` | ✓ | Run the outbox worker for your reminders (the scheduler worker runs it globally) |
 | GET | `/export/ical` | ✓ | Download `.ics` of expiry + reminder dates |
+| GET | `/account/export` | ✓ | Download everything StayValid holds about you (JSON, no credential material) |
+| DELETE | `/account` | ✓ | Delete your account completely (requires your password in the body) |
 | GET | `/guidance/{type}` | – | Generic renewal guidance + disclaimer |
 | POST | `/agent/chat` | ✓ | Guarded agent chat (rate-limited, not persisted) |
 | GET | `/health` | – | Health check |
@@ -438,13 +458,15 @@ cookies + HSTS.
   Redis (see ARCHITECTURE.md scaling path).
 - Not yet deployed for real students — HTTPS and trust pages land
   with ROADMAP Phase C. Backups + a verified restore drill exist
-  (Phase C step 3) but are not yet scheduled on a host, because there
-  is no host yet. See SECURITY.md for the full honest list.
+  (Phase C step 3) and account export/deletion exists (step 5, API
+  level — no dashboard buttons yet), but backups are not yet
+  scheduled on a host, because there is no host yet. See SECURITY.md
+  for the full honest list.
 
 ## Tests
 
 ```bash
-cd backend && python -m pytest -q   # 124 tests (incl. the 56-case agent eval set): auth, CRUD, status edges, reminders, email delivery + worker failure handling, scheduler timezones + restart idempotency, reminder queue dedupe/claim/ack/recovery, reminder preferences (channel, quiet hours, snooze, acknowledge), WhatsApp notifier payloads/validation/retries, deployment packaging (Docker/Compose/Postgres wiring), backup/restore drill (round-trip, tamper refusal, non-empty-target refusal), iCal, privacy, security regressions, agent tools + chat guardrails
+cd backend && python -m pytest -q   # 129 tests (incl. the 56-case agent eval set): auth, CRUD, status edges, reminders, email delivery + worker failure handling, scheduler timezones + restart idempotency, reminder queue dedupe/claim/ack/recovery, reminder preferences (channel, quiet hours, snooze, acknowledge), WhatsApp notifier payloads/validation/retries, deployment packaging (Docker/Compose/Postgres wiring), backup/restore drill (round-trip, tamper refusal, non-empty-target refusal), account export/deletion (own-data-only, no credential material, password-gated delete), iCal, privacy, security regressions, agent tools + chat guardrails
 cd frontend && npm test             # 11 tests: chat panel logic — starter questions, send guard, guardrail labels, message handling
 cd frontend && npm run build        # typecheck + production build
 ```
