@@ -252,8 +252,17 @@ already abstracted the database, so the work was the pinned
 hosts still hand out, and `pool_pre_ping` so idle-closed connections
 are not handed to requests. Honest limits: no Docker daemon exists in
 the build environment, so the stack is proven by packaging tests and
-a Compose parse, not a live `up` run; backups/restore and the hosted
-deployment are the next Phase C steps.
+a Compose parse, not a live `up` run; the hosted deployment is the
+next Phase C step. Backups (step 3) shipped 2026-12-18: a portable
+JSON backup of every table with a row-count manifest and SHA-256
+checksum (`python -m app.backup`), verified before restore, restored
+only into an empty database (never merged), and re-counted after
+restore. The drill was actually performed — a seeded database was
+backed up and restored into a fresh one with every row matching —
+because a backup that has never been restored is a hope, not a
+backup. The same file is the SQLite → Postgres data-migration route.
+Honest limits: the drill ran on SQLite (no Postgres server in the
+build environment), and backups are not scheduled on any host yet.
 
 **"What did you deliberately not build?"**
 A live-verified email send (needs provider credentials; the scheduler
@@ -263,7 +272,7 @@ DSO disclaimer). Each is listed in the README limitations.
 
 ## Numbers you can safely cite
 
-- 118 backend tests passing (including the 56-case agent eval set) (auth + session rotation/reuse detection,
+- 124 backend tests passing (including the 56-case agent eval set) (auth + session rotation/reuse detection,
   agent-tool validation/ownership/confirmation guardrails,
   chat refusal/escalation guardrails,
   CRUD + ownership isolation, status boundaries, leap-year/month-clamping,

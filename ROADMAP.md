@@ -203,9 +203,19 @@ Features:
 2. **Hosted deployment** — a small cloud host (GCP or equivalent) with
    HTTPS, env-managed secrets, health endpoint wired to uptime checks,
    structured logs. Domain optional; a stable URL is not.
-3. **Backups + restore drill** — automated DB backups and one documented,
-   actually-performed restore. A dates database is small; losing it still
-   breaks trust.
+3. **Backups + restore drill** — ✅ implemented 2026-12-18:
+   `app/services/backup.py` + `python -m app.backup create|verify|restore`
+   — a portable JSON backup of every table (SQLAlchemy-level, so it is
+   also the SQLite → Postgres data-migration route) with a row-count
+   manifest and SHA-256 checksum; verify recomputes both, restore
+   refuses a non-empty target and re-counts every table before
+   reporting success. The drill was actually performed 2026-12-18 on
+   a seeded database (1 user / 1 document / 1 reminder restored
+   exactly; real output in README) and is covered by 6 tests
+   (round-trip field-for-field, tamper refusal, non-empty refusal,
+   empty-database case). Remaining before "done": a live Postgres
+   restore (drill ran on SQLite — no Postgres server in the build
+   environment) and scheduled backups on a host (waits for step 2).
 4. **Trust pages** — privacy policy (dates-not-documents in plain English),
    terms, and the DSO disclaimer as first-class pages, linked from signup.
 5. **Account deletion + data export** — a student can download everything

@@ -58,6 +58,15 @@ only `STAYVALID_DATABASE_URL`.
   and the Compose file parses as YAML with all five services — plus
   the unchanged backend/frontend test suites. The first run on a
   machine with Docker is the live proof.
-- **Backups are step 3.** The named volume survives restarts, but a
-  volume is not a backup; the automated backup + restore drill is
-  Phase C step 3.
+- **Backups exist (step 3, shipped 2026-12-18); scheduling them does
+  not — yet.** `python -m app.backup create|verify|restore` (see
+  `app/services/backup.py`) writes a portable JSON backup of every
+  table with a row-count manifest + SHA-256 checksum, verifies it,
+  and restores it into an empty database with per-table re-counts.
+  A restore drill was actually performed on a seeded SQLite database
+  on 2026-12-18 (1 user / 1 document / 1 reminder restored exactly;
+  output in the README). Honest limits: the drill ran on SQLite —
+  the format is dialect-neutral SQLAlchemy, but a live Postgres
+  restore is unproven — and backups are not yet scheduled anywhere,
+  because there is no host yet; automating them (cron on the host,
+  retained copies off-box) lands with the hosted deployment.

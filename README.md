@@ -180,6 +180,27 @@ to matter and plain-language guidance on where renewal actually happens.
   the Compose file parses with all five services) — the first
   `docker compose up` on a machine with Docker is the live proof,
   and StayValid is not hosted anywhere yet.
+- **Backups + verified restore** (Phase C step 3) — `python -m app.backup
+  create|verify|restore` writes one portable JSON backup of every table
+  (through SQLAlchemy, so a SQLite backup restores into Postgres — this
+  is also the data-migration route), with a per-table row-count manifest
+  and a SHA-256 checksum. `verify` recomputes both, so a truncated or
+  edited file fails loudly; `restore` requires an explicit target URL,
+  refuses a non-empty database (a restore is recovery, never a merge),
+  and re-counts every table before it reports success. Restore drill
+  actually performed 2026-12-18 on a seeded database — real output:
+
+  ```text
+  create  → tables: users 1, documents 1, reminders 1, refresh_tokens 0
+            checksum 156b32d848f1c0bb… (verify recomputed the same value)
+  restore → restored: users 1, documents 1, reminders 1, refresh_tokens 0
+  ```
+
+  Honest note: the drill ran on SQLite (the sandbox has no Postgres
+  server); the format is dialect-neutral, but a live Postgres restore
+  is still unproven. Backup files hold email addresses and password
+  hashes — store them like secrets. Scheduling/automation of backups
+  on a host waits for the hosted deployment (step 2).
 - **Renewal guidance** — generic, factual next steps per document type, with
   a clear "not legal/immigration advice — confirm with your DSO" disclaimer
 - **Dashboard** — urgency-sorted timeline + status summary counts
@@ -415,13 +436,15 @@ cookies + HSTS.
   their own reviewed content.
 - Rate limiting is per-process; multi-instance deployment moves it to
   Redis (see ARCHITECTURE.md scaling path).
-- Not yet deployed for real students — HTTPS, backups, and trust pages
-  land with ROADMAP Phase C. See SECURITY.md for the full honest list.
+- Not yet deployed for real students — HTTPS and trust pages land
+  with ROADMAP Phase C. Backups + a verified restore drill exist
+  (Phase C step 3) but are not yet scheduled on a host, because there
+  is no host yet. See SECURITY.md for the full honest list.
 
 ## Tests
 
 ```bash
-cd backend && python -m pytest -q   # 118 tests (incl. the 56-case agent eval set): auth, CRUD, status edges, reminders, email delivery + worker failure handling, scheduler timezones + restart idempotency, reminder queue dedupe/claim/ack/recovery, reminder preferences (channel, quiet hours, snooze, acknowledge), WhatsApp notifier payloads/validation/retries, deployment packaging (Docker/Compose/Postgres wiring), iCal, privacy, security regressions, agent tools + chat guardrails
+cd backend && python -m pytest -q   # 124 tests (incl. the 56-case agent eval set): auth, CRUD, status edges, reminders, email delivery + worker failure handling, scheduler timezones + restart idempotency, reminder queue dedupe/claim/ack/recovery, reminder preferences (channel, quiet hours, snooze, acknowledge), WhatsApp notifier payloads/validation/retries, deployment packaging (Docker/Compose/Postgres wiring), backup/restore drill (round-trip, tamper refusal, non-empty-target refusal), iCal, privacy, security regressions, agent tools + chat guardrails
 cd frontend && npm test             # 11 tests: chat panel logic — starter questions, send guard, guardrail labels, message handling
 cd frontend && npm run build        # typecheck + production build
 ```
