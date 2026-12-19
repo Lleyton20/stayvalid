@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import AgentChat from "./components/AgentChat";
 import AuthForm from "./components/AuthForm";
+import TrustPage from "./components/TrustPage";
+import type { TrustPageId } from "./lib/trust";
 import DocumentCard from "./components/DocumentCard";
 import DocumentForm from "./components/DocumentForm";
 import {
@@ -24,6 +26,7 @@ export default function App() {
   const [guidance, setGuidance] = useState<Guidance | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [trustPage, setTrustPage] = useState<TrustPageId | null>(null);
 
   const refresh = useCallback(async () => {
     const [dash, rems] = await Promise.all([api.dashboard(), api.reminders()]);
@@ -89,10 +92,24 @@ export default function App() {
   }
 
   if (loading) return <main className="centered">Loading StayValid…</main>;
+  if (trustPage) {
+    return (
+      <main className="layout">
+        <TrustPage
+          pageId={trustPage}
+          onBack={() => setTrustPage(null)}
+          onNavigate={setTrustPage}
+        />
+      </main>
+    );
+  }
   if (!user) {
     return (
       <main className="centered">
-        <AuthForm onAuthenticated={handleAuthenticated} />
+        <AuthForm
+          onAuthenticated={handleAuthenticated}
+          onShowTrust={setTrustPage}
+        />
       </main>
     );
   }
@@ -236,7 +253,18 @@ export default function App() {
       <footer className="app-footer">
         StayValid stores dates, not documents — no passport numbers, SEVIS
         IDs, or photos, ever. Guidance is general information, not legal or
-        immigration advice; confirm with your DSO.
+        immigration advice; confirm with your DSO.{" "}
+        <button type="button" className="link" onClick={() => setTrustPage("privacy")}>
+          Privacy Policy
+        </button>
+        {" · "}
+        <button type="button" className="link" onClick={() => setTrustPage("terms")}>
+          Terms of Use
+        </button>
+        {" · "}
+        <button type="button" className="link" onClick={() => setTrustPage("disclaimer")}>
+          DSO Disclaimer
+        </button>
       </footer>
     </main>
   );

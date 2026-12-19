@@ -281,6 +281,18 @@ throwaway account deleted with the correct password returned 204
 and its session was dead immediately after. Honest limit: no
 dashboard buttons yet — those land with the Phase D polish pass.
 
+**"Can a student read the privacy promise before signing up?"**
+Yes — Phase C step 4, shipped 2026-12-18. The Privacy Policy, Terms
+of Use, and DSO Disclaimer are first-class pages linked from the
+sign-in screen and the dashboard footer. The privacy page lists what
+is stored and what never is (document numbers, photos, chat messages,
+phone numbers), names export/deletion as available today, and says
+plainly that no system can promise perfect security. The content is
+pure data (`lib/trust.ts`) covered by 7 unit tests that fail if a page
+drops the dates-not-documents promise, the DSO boundary, or starts
+claiming guaranteed delivery — a privacy page that drifts from the
+code is treated as a bug, not a copy edit.
+
 **"What did you deliberately not build?"**
 A live-verified email send (needs provider credentials; the scheduler
 worker itself is built and tested, just not deployed yet), password reset, document uploads (by design — never),
@@ -305,10 +317,12 @@ DSO disclaimer). Each is listed in the README limitations.
   cascading to documents/reminders/sessions),
   iCal output/escaping, privacy
   schema/API enforcement, security regressions from the 2026-12-14 audit)
-- 11 frontend tests passing (Vitest: chat starter questions cover each
+- 18 frontend tests passing (Vitest: chat starter questions cover each
   planner intent and never request a document number, send guard mirrors
   the backend's 1000-character limit, guardrail labels, immutable
-  message handling)
+  message handling; trust-page content — all three pages present,
+  never-collected list, DSO boundary on every page, no
+  perfect-security or guaranteed-delivery claims)
 - 7 document types, 4 status levels, 12 configurable reminder offsets
 - Frontend typechecks strict and builds; CI runs backend tests, frontend
   tests + build, and pip-audit/npm-audit dependency scans on every push

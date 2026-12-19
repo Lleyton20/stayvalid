@@ -1,10 +1,13 @@
 import { useState } from "react";
 import { api, tokenStore, type User } from "../lib/api";
+import type { TrustPageId } from "../lib/trust";
 
 export default function AuthForm({
   onAuthenticated,
+  onShowTrust,
 }: {
   onAuthenticated: (user: User) => void;
+  onShowTrust: (id: TrustPageId) => void;
 }) {
   const [mode, setMode] = useState<"login" | "register">("login");
   const [email, setEmail] = useState("");
@@ -110,6 +113,19 @@ export default function AuthForm({
             </button>
           </>
         )}
+      </p>
+      <p className="switch-mode">
+        <button type="button" className="link" onClick={() => onShowTrust("privacy")}>
+          Privacy Policy
+        </button>
+        {" · "}
+        <button type="button" className="link" onClick={() => onShowTrust("terms")}>
+          Terms of Use
+        </button>
+        {" · "}
+        <button type="button" className="link" onClick={() => onShowTrust("disclaimer")}>
+          DSO Disclaimer
+        </button>
       </p>
     </div>
   );

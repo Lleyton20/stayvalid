@@ -219,6 +219,17 @@ to matter and plain-language guidance on where renewal actually happens.
 
   Honest note: export and deletion are API-level today — dashboard
   buttons land with the Phase D polish pass.
+- **Trust pages** (Phase C step 4) — the Privacy Policy, Terms of
+  Use, and DSO Disclaimer are first-class pages in the app, linked
+  from the sign-in screen (before you create an account, where the
+  promise matters) and from the dashboard footer. The privacy page
+  says in plain English what is stored (dates, settings, reminder
+  history, hashed credentials) and what never is (document numbers,
+  photos, chat messages, phone numbers), names export/deletion as
+  available today, and refuses to promise perfect security. The
+  content lives as pure data (`lib/trust.ts`) and is unit-tested, so
+  a page that drifts from what the code actually does fails CI like
+  any other regression.
 - **Renewal guidance** — generic, factual next steps per document type, with
   a clear "not legal/immigration advice — confirm with your DSO" disclaimer
 - **Dashboard** — urgency-sorted timeline + status summary counts
@@ -456,18 +467,19 @@ cookies + HSTS.
   their own reviewed content.
 - Rate limiting is per-process; multi-instance deployment moves it to
   Redis (see ARCHITECTURE.md scaling path).
-- Not yet deployed for real students — HTTPS and trust pages land
-  with ROADMAP Phase C. Backups + a verified restore drill exist
-  (Phase C step 3) and account export/deletion exists (step 5, API
-  level — no dashboard buttons yet), but backups are not yet
-  scheduled on a host, because there is no host yet. See SECURITY.md
-  for the full honest list.
+- Not yet deployed for real students — HTTPS lands with the hosted
+  deployment (ROADMAP Phase C step 2, which needs a host/account
+  decision). Trust pages are built (step 4), backups + a verified
+  restore drill exist (step 3) and account export/deletion exists
+  (step 5, API level — no dashboard buttons yet), but backups are
+  not yet scheduled on a host, because there is no host yet. See
+  SECURITY.md for the full honest list.
 
 ## Tests
 
 ```bash
 cd backend && python -m pytest -q   # 129 tests (incl. the 56-case agent eval set): auth, CRUD, status edges, reminders, email delivery + worker failure handling, scheduler timezones + restart idempotency, reminder queue dedupe/claim/ack/recovery, reminder preferences (channel, quiet hours, snooze, acknowledge), WhatsApp notifier payloads/validation/retries, deployment packaging (Docker/Compose/Postgres wiring), backup/restore drill (round-trip, tamper refusal, non-empty-target refusal), account export/deletion (own-data-only, no credential material, password-gated delete), iCal, privacy, security regressions, agent tools + chat guardrails
-cd frontend && npm test             # 11 tests: chat panel logic — starter questions, send guard, guardrail labels, message handling
+cd frontend && npm test             # 18 tests: chat panel logic (starter questions, send guard, guardrail labels, message handling) + trust-page content (privacy/terms/disclaimer pages present, dates-not-documents promise, DSO boundary on every page, no perfect-security or guaranteed-delivery claims)
 cd frontend && npm run build        # typecheck + production build
 ```
 

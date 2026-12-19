@@ -216,8 +216,14 @@ Features:
    empty-database case). Remaining before "done": a live Postgres
    restore (drill ran on SQLite — no Postgres server in the build
    environment) and scheduled backups on a host (waits for step 2).
-4. **Trust pages** — privacy policy (dates-not-documents in plain English),
-   terms, and the DSO disclaimer as first-class pages, linked from signup.
+4. **Trust pages** — ✅ implemented 2026-12-18: Privacy Policy (dates-not-
+   documents in plain English: what is stored, what never is, export/
+   deletion, honest security limits), Terms of Use, and the DSO
+   Disclaimer as first-class pages in the app, linked from the sign-in
+   screen (before signup) and the dashboard footer. Content lives as
+   pure data (`frontend/src/lib/trust.ts`) with 7 unit tests asserting
+   the promises stay accurate (never-collected list, DSO boundary on
+   every page, no perfect-security/guaranteed-delivery claims).
 5. **Account deletion + data export** — ✅ implemented 2026-12-18
    (API level): `GET /account/export` returns one JSON file with the
    account settings, every tracked date, and every reminder — and
