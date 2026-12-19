@@ -298,6 +298,27 @@ once all three are tracked. Honest limit: it is a dashboard panel,
 not a blocking wizard — a student can ignore it and add any date
 in any order.
 
+**"Can a student use it with a keyboard or a screen reader?"**
+Phase D step 4, shipped 2026-12-19. Every top-level view starts
+with a skip-to-content link (visually hidden until focused) that
+lands on `<main id="main-content">`; a global `:focus-visible`
+outline makes keyboard focus visible on every interactive element;
+buttons, chat starter chips, and reminder checkboxes are at least
+44px touch targets; the loading state is `role="status"` and every
+error paragraph across the app is `role="alert"`, so assistive tech
+announces failures instead of leaving them as silent red text; a
+`prefers-reduced-motion` block neutralises animation/transition
+durations. The proof is automated: `src/a11y.test.tsx` renders the
+six main components (sign-in form, agent chat, document card,
+document form, onboarding panel, trust page) in jsdom and runs
+axe-core over each — zero violations required — plus source-level
+assertions for the guarantees axe cannot check without a layout
+engine (skip link in all four views, focus outline, 44px targets,
+reduced motion). Honest limit, stated in the README too: jsdom
+cannot compute colour contrast, so axe's contrast rule is disabled
+in the suite and contrast is a manual-review item; browser-level
+E2E tests are still Phase D step 5.
+
 **"Can a student read the privacy promise before signing up?"**
 Yes — Phase C step 4, shipped 2026-12-18. The Privacy Policy, Terms
 of Use, and DSO Disclaimer are first-class pages linked from the

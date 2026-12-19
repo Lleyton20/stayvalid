@@ -89,7 +89,7 @@ export default function AuthForm({
             autoComplete={mode === "register" ? "new-password" : "current-password"}
           />
         </label>
-        {error && <p className="error">{error}</p>}
+        {error && <p className="error" role="alert">{error}</p>}
         <button type="submit" disabled={busy}>
           {mode === "register" ? "Create account" : "Log in"}
         </button>

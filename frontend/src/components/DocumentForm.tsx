@@ -140,7 +140,7 @@ export default function DocumentForm({
         Dates, not documents: never enter passport numbers, SEVIS IDs, or any
         document number here. StayValid does not store them.
       </p>
-      {error && <p className="error">{error}</p>}
+      {error && <p className="error" role="alert">{error}</p>}
       <div className="form-actions">
         <button type="submit" disabled={busy}>
           {initial ? "Save changes" : "Add document"}

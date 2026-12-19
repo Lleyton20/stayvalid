@@ -120,7 +120,7 @@ export default function AgentChat() {
             placeholder="e.g. Will my travel signature still be valid on March 15, 2027?"
           />
         </label>
-        {error && <p className="error">{error}</p>}
+        {error && <p className="error" role="alert">{error}</p>}
         <div className="form-actions">
           <button type="submit" disabled={!canSend(draft, sending)}>
             {sending ? "Checking…" : "Ask"}

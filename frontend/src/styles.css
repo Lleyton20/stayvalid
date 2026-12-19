@@ -205,3 +205,48 @@ button.starter-chip {
   .date-row { grid-template-columns: 1fr; }
   .document-card { grid-template-columns: 1fr; }
 }
+
+/* Accessibility pass (ROADMAP Phase D step 4) */
+
+/* Visible focus for keyboard users on every interactive element. */
+:focus-visible {
+  outline: 3px solid #2456c8;
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+main:focus { outline: none; }
+main:focus-visible { outline: 3px solid #2456c8; outline-offset: 2px; }
+
+/* Skip link: off-screen until a keyboard user tabs to it. */
+.skip-link {
+  position: absolute;
+  left: 1rem;
+  top: -4rem;
+  z-index: 10;
+  background: #2456c8;
+  color: #fff;
+  font-weight: 600;
+  padding: 0.65rem 1.1rem;
+  border-radius: 0 0 10px 10px;
+}
+.skip-link:focus-visible { top: 0; }
+
+/* Touch targets: at least 44px tall/wide (WCAG 2.5.8 / platform HIGs). */
+button { min-height: 44px; }
+button.link {
+  min-height: 44px;
+  min-width: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+button.starter-chip { min-height: 44px; }
+.checkbox { min-height: 44px; }
+input[type="checkbox"] { width: 1.25rem; height: 1.25rem; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

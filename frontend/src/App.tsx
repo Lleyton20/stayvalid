@@ -20,6 +20,20 @@ import {
 
 const ALL_OFFSETS = [180, 120, 90, 60, 45, 30, 21, 14, 7, 3, 1, 0];
 
+/**
+ * Keyboard and screen-reader shortcut past the header actions to the
+ * main content (ROADMAP Phase D accessibility pass). Visually hidden
+ * until focused; every top-level view renders it first and gives its
+ * <main> id="main-content" tabIndex={-1} so the link can move focus.
+ */
+function SkipLink() {
+  return (
+    <a className="skip-link" href="#main-content">
+      Skip to main content
+    </a>
+  );
+}
+
 export default function App() {
   const [user, setUser] = useState<User | null>(null);
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
@@ -102,26 +116,40 @@ export default function App() {
     }
   }
 
-  if (loading) return <main className="centered">Loading StayValid…</main>;
+  if (loading)
+    return (
+      <>
+        <SkipLink />
+        <main id="main-content" tabIndex={-1} className="centered">
+          <p role="status">Loading StayValid…</p>
+        </main>
+      </>
+    );
   if (trustPage) {
     return (
-      <main className="layout">
-        <TrustPage
-          pageId={trustPage}
-          onBack={() => setTrustPage(null)}
-          onNavigate={setTrustPage}
-        />
-      </main>
+      <>
+        <SkipLink />
+        <main id="main-content" tabIndex={-1} className="layout">
+          <TrustPage
+            pageId={trustPage}
+            onBack={() => setTrustPage(null)}
+            onNavigate={setTrustPage}
+          />
+        </main>
+      </>
     );
   }
   if (!user) {
     return (
-      <main className="centered">
-        <AuthForm
-          onAuthenticated={handleAuthenticated}
-          onShowTrust={setTrustPage}
-        />
-      </main>
+      <>
+        <SkipLink />
+        <main id="main-content" tabIndex={-1} className="centered">
+          <AuthForm
+            onAuthenticated={handleAuthenticated}
+            onShowTrust={setTrustPage}
+          />
+        </main>
+      </>
     );
   }
 
@@ -131,7 +159,9 @@ export default function App() {
   );
 
   return (
-    <main className="layout">
+    <>
+      <SkipLink />
+      <main id="main-content" tabIndex={-1} className="layout">
       <header className="app-header">
         <div>
           <h1>StayValid</h1>
@@ -153,7 +183,7 @@ export default function App() {
         </div>
       </header>
 
-      {error && <p className="error">{error}</p>}
+      {error && <p className="error" role="alert">{error}</p>}
 
       {summary && (
         <section className="summary-grid" aria-label="Status summary">
@@ -292,6 +322,7 @@ export default function App() {
           DSO Disclaimer
         </button>
       </footer>
-    </main>
+      </main>
+    </>
   );
 }

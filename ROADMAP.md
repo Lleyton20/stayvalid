@@ -268,8 +268,18 @@ Features:
    large touch targets, works on a cheap Android over campus Wi-Fi.
 3. **PWA** — installable, offline view of your dates, push-notification
    groundwork (web push where supported).
-4. **Accessibility** — keyboard navigation, labels, contrast; automated axe
-   check in CI. (JD evidence: frontend quality bar.)
+4. **Accessibility** — ◐ implemented 2026-12-19: skip-to-content link on
+   every top-level view, global `:focus-visible` outlines, 44px minimum
+   touch targets (buttons, starter chips, checkboxes), `role="status"`
+   loading state and `role="alert"` on every error message,
+   `prefers-reduced-motion` support, and an axe-core suite in CI
+   (`src/a11y.test.tsx`) rendering the six main components with zero
+   violations required, plus source-level assertions for the guarantees
+   jsdom cannot check. Remaining before "done": colour contrast is not
+   automatically verified (jsdom has no layout engine — axe's contrast
+   rule is disabled in the suite and contrast stays a manual-review
+   item), and a real-browser screen-reader pass has not been done.
+   (JD evidence: frontend quality bar.)
 5. **E2E tests** — Playwright flows a student actually takes: sign up →
    add dates → see urgency → ask agent → export calendar. In CI.
 6. **Empty/error states** — every screen answers "what do I do next?";

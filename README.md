@@ -231,6 +231,18 @@ to matter and plain-language guidance on where renewal actually happens.
   chat and trust content. The panel disappears on its own once all
   three dates are tracked; students can still add any other date
   at any time.
+- **Accessibility pass** (Phase D step 4) — every top-level view now
+  opens with a skip-to-content link for keyboard users; focus is
+  visible everywhere (`:focus-visible` outline); buttons, starter
+  chips, and reminder checkboxes meet the 44px touch-target minimum;
+  the loading state is a polite live region and every error message
+  is announced as an alert (`role="alert"`); reduced-motion
+  preferences are honoured. An automated axe-core suite renders the
+  six main components (sign-in, chat, document card + form,
+  onboarding, trust page) and fails CI on any violation. Honest
+  note: axe runs under jsdom, which has no layout engine, so its
+  colour-contrast rule is excluded from the automated suite —
+  contrast remains a manual-review item, not a claimed pass.
 - **Trust pages** (Phase C step 4) — the Privacy Policy, Terms of
   Use, and DSO Disclaimer are first-class pages in the app, linked
   from the sign-in screen (before you create an account, where the
@@ -475,6 +487,9 @@ cookies + HSTS.
   Meta's account/template approvals are done — see
   `docs/WHATSAPP.md`.
 - No password reset flow or MFA yet (ROADMAP Phase C).
+- Accessibility: the axe-core suite runs in jsdom, so colour contrast
+  is not automatically verified (manual review only), and there are
+  no browser-level E2E tests yet (ROADMAP Phase D step 5).
 - Guidance content is US F-1 focused; other visa types/countries would need
   their own reviewed content.
 - Rate limiting is per-process; multi-instance deployment moves it to
@@ -491,7 +506,7 @@ cookies + HSTS.
 
 ```bash
 cd backend && python -m pytest -q   # 129 tests (incl. the 56-case agent eval set): auth, CRUD, status edges, reminders, email delivery + worker failure handling, scheduler timezones + restart idempotency, reminder queue dedupe/claim/ack/recovery, reminder preferences (channel, quiet hours, snooze, acknowledge), WhatsApp notifier payloads/validation/retries, deployment packaging (Docker/Compose/Postgres wiring), backup/restore drill (round-trip, tamper refusal, non-empty-target refusal), account export/deletion (own-data-only, no credential material, password-gated delete), iCal, privacy, security regressions, agent tools + chat guardrails
-cd frontend && npm test             # 25 tests: chat panel logic (starter questions, send guard, guardrail labels, message handling) + trust-page content (privacy/terms/disclaimer pages present, dates-not-documents promise, DSO boundary on every page, no perfect-security or guaranteed-delivery claims) + onboarding logic (three starter dates in order, where-to-find guidance that never asks for a number, progress/completion from tracked types only)
+cd frontend && npm test             # 37 tests: chat panel logic (starter questions, send guard, guardrail labels, message handling) + trust-page content (privacy/terms/disclaimer pages present, dates-not-documents promise, DSO boundary on every page, no perfect-security or guaranteed-delivery claims) + onboarding logic (three starter dates in order, where-to-find guidance that never asks for a number, progress/completion from tracked types only) + accessibility (axe-core over six rendered components with zero violations, skip-link/focus/touch-target/reduced-motion guarantees)
 cd frontend && npm run build        # typecheck + production build
 ```
 
