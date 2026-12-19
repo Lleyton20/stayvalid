@@ -219,6 +219,18 @@ to matter and plain-language guidance on where renewal actually happens.
 
   Honest note: export and deletion are API-level today — dashboard
   buttons land with the Phase D polish pass.
+- **Guided onboarding** (Phase D step 1) — a new student sees a
+  "Start with your three most important dates" panel until passport
+  expiry, I-20 program end, and travel signature are all tracked.
+  Each step says why the date matters and where to find it on the
+  document itself (passport photo page, I-20 page 1 program box,
+  I-20 page 2 endorsement box), repeats "only the date — never a
+  document number," and opens the normal document form pre-set to
+  that type. Progress ("1 of 3 added") and per-step tracked state
+  come from pure logic in `lib/onboarding.ts`, unit-tested like the
+  chat and trust content. The panel disappears on its own once all
+  three dates are tracked; students can still add any other date
+  at any time.
 - **Trust pages** (Phase C step 4) — the Privacy Policy, Terms of
   Use, and DSO Disclaimer are first-class pages in the app, linked
   from the sign-in screen (before you create an account, where the
@@ -479,7 +491,7 @@ cookies + HSTS.
 
 ```bash
 cd backend && python -m pytest -q   # 129 tests (incl. the 56-case agent eval set): auth, CRUD, status edges, reminders, email delivery + worker failure handling, scheduler timezones + restart idempotency, reminder queue dedupe/claim/ack/recovery, reminder preferences (channel, quiet hours, snooze, acknowledge), WhatsApp notifier payloads/validation/retries, deployment packaging (Docker/Compose/Postgres wiring), backup/restore drill (round-trip, tamper refusal, non-empty-target refusal), account export/deletion (own-data-only, no credential material, password-gated delete), iCal, privacy, security regressions, agent tools + chat guardrails
-cd frontend && npm test             # 18 tests: chat panel logic (starter questions, send guard, guardrail labels, message handling) + trust-page content (privacy/terms/disclaimer pages present, dates-not-documents promise, DSO boundary on every page, no perfect-security or guaranteed-delivery claims)
+cd frontend && npm test             # 25 tests: chat panel logic (starter questions, send guard, guardrail labels, message handling) + trust-page content (privacy/terms/disclaimer pages present, dates-not-documents promise, DSO boundary on every page, no perfect-security or guaranteed-delivery claims) + onboarding logic (three starter dates in order, where-to-find guidance that never asks for a number, progress/completion from tracked types only)
 cd frontend && npm run build        # typecheck + production build
 ```
 

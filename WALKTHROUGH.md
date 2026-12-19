@@ -281,6 +281,23 @@ throwaway account deleted with the correct password returned 204
 and its session was dead immediately after. Honest limit: no
 dashboard buttons yet — those land with the Phase D polish pass.
 
+**"How does a new student know what to add first?"**
+Phase D step 1, shipped 2026-12-19. Until passport expiry, I-20
+program end, and travel signature are all tracked, the dashboard
+shows a guided panel: why each date matters, where to find it on
+the document itself (passport photo page, I-20 page 1, I-20 page 2
+endorsement box), and an "Add this date" button that opens the
+normal form pre-set to that type. Every step repeats the privacy
+rule — only the date, never a number (the travel-signature step
+says "only the dates"). The logic is pure data in
+`lib/onboarding.ts` (steps, progress, completion) with 7 unit
+tests: the three starter types in order, where-to-find guidance
+present, and completion counting only the starter types — tracking
+an EAD card does not mark onboarding done. The panel disappears
+once all three are tracked. Honest limit: it is a dashboard panel,
+not a blocking wizard — a student can ignore it and add any date
+in any order.
+
 **"Can a student read the privacy promise before signing up?"**
 Yes — Phase C step 4, shipped 2026-12-18. The Privacy Policy, Terms
 of Use, and DSO Disclaimer are first-class pages linked from the
@@ -317,12 +334,14 @@ DSO disclaimer). Each is listed in the README limitations.
   cascading to documents/reminders/sessions),
   iCal output/escaping, privacy
   schema/API enforcement, security regressions from the 2026-12-14 audit)
-- 18 frontend tests passing (Vitest: chat starter questions cover each
+- 25 frontend tests passing (Vitest: chat starter questions cover each
   planner intent and never request a document number, send guard mirrors
   the backend's 1000-character limit, guardrail labels, immutable
   message handling; trust-page content — all three pages present,
   never-collected list, DSO boundary on every page, no
-  perfect-security or guaranteed-delivery claims)
+  perfect-security or guaranteed-delivery claims; onboarding — three
+  starter dates in order, where-to-find guidance that never asks for
+  a number, progress/completion from tracked starter types only)
 - 7 document types, 4 status levels, 12 configurable reminder offsets
 - Frontend typechecks strict and builds; CI runs backend tests, frontend
   tests + build, and pip-audit/npm-audit dependency scans on every push

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import AgentChat from "./components/AgentChat";
 import AuthForm from "./components/AuthForm";
+import Onboarding from "./components/Onboarding";
+import { shouldShowOnboarding } from "./lib/onboarding";
 import TrustPage from "./components/TrustPage";
 import type { TrustPageId } from "./lib/trust";
 import DocumentCard from "./components/DocumentCard";
@@ -23,6 +25,9 @@ export default function App() {
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
   const [reminders, setReminders] = useState<Reminder[]>([]);
   const [editing, setEditing] = useState<TrackedDocument | "new" | null>(null);
+  const [presetType, setPresetType] = useState<DocumentType | undefined>(
+    undefined,
+  );
   const [guidance, setGuidance] = useState<Guidance | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -61,7 +66,13 @@ export default function App() {
     if (editing === "new") await api.createDocument(input);
     else if (editing) await api.updateDocument(editing.id, input);
     setEditing(null);
+    setPresetType(undefined);
     await refresh();
+  }
+
+  function startOnboardingAdd(type: DocumentType) {
+    setPresetType(type);
+    setEditing("new");
   }
 
   async function deleteDocument(doc: TrackedDocument) {
@@ -161,20 +172,35 @@ export default function App() {
         </section>
       )}
 
+      {dashboard && shouldShowOnboarding(dashboard.documents) && (
+        <Onboarding documents={dashboard.documents} onAdd={startOnboardingAdd} />
+      )}
+
       <section>
         <div className="section-heading">
           <h2>Your dates, by urgency</h2>
           {editing === null && (
-            <button type="button" onClick={() => setEditing("new")}>
+            <button
+              type="button"
+              onClick={() => {
+                setPresetType(undefined);
+                setEditing("new");
+              }}
+            >
               + Track a document
             </button>
           )}
         </div>
         {editing !== null && (
           <DocumentForm
+            key={presetType ?? "default"}
             initial={editing === "new" ? null : editing}
+            initialType={presetType}
             onSave={saveDocument}
-            onCancel={() => setEditing(null)}
+            onCancel={() => {
+              setEditing(null);
+              setPresetType(undefined);
+            }}
           />
         )}
         {dashboard?.documents.length === 0 && editing === null && (

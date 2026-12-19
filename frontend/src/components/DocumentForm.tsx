@@ -18,14 +18,18 @@ function addMonths(isoDate: string, months: number): string {
 
 export default function DocumentForm({
   initial,
+  initialType,
   onSave,
   onCancel,
 }: {
   initial: TrackedDocument | null;
+  initialType?: DocumentType;
   onSave: (input: DocumentInput) => Promise<void>;
   onCancel: () => void;
 }) {
-  const [type, setType] = useState<DocumentType>(initial?.type ?? "passport");
+  const [type, setType] = useState<DocumentType>(
+    initial?.type ?? initialType ?? "passport",
+  );
   const [label, setLabel] = useState(initial?.label ?? "");
   const [expiryDate, setExpiryDate] = useState(initial?.expiry_date ?? "");
   const [issueDate, setIssueDate] = useState(initial?.issue_date ?? "");

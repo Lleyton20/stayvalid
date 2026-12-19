@@ -254,9 +254,16 @@ README links the live demo.
 *Goal: it should feel calm and obvious to a stressed student on a phone.*
 
 Features:
-1. **Onboarding flow** — guided first-run: "add your three most important
-   dates" with per-type explanations of where to find each date on the
-   document (without ever asking for the document itself).
+1. **Onboarding flow** — ✅ implemented 2026-12-19: guided panel
+   ("Start with your three most important dates" — passport, I-20
+   program end, travel signature) shown until all three are tracked,
+   each step with why it matters and where to find the date on the
+   document itself (passport photo page, I-20 p.1, I-20 p.2
+   endorsement box), "only the date — never a number" on every step,
+   and an add button opening the normal form pre-set to that type.
+   Pure logic in `frontend/src/lib/onboarding.ts` + 7 unit tests
+   (25 frontend total). Remaining: it is a panel, not a blocking
+   wizard — students can add dates in any order.
 2. **Mobile-first UI pass** — the dashboard and chat designed phone-first;
    large touch targets, works on a cheap Android over campus Wi-Fi.
 3. **PWA** — installable, offline view of your dates, push-notification
