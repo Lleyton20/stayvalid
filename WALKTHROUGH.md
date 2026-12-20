@@ -325,6 +325,27 @@ cannot compute colour contrast, so axe's contrast rule is disabled
 in the suite and contrast is a manual-review item; browser-level
 E2E tests are still Phase D step 5.
 
+**"What happens when something is empty or goes wrong?"**
+Phase D step 6, shipped 2026-12-20. Before this pass, several
+dashboard actions had no error handling at all — a failed save,
+delete, guidance load, or calendar export was an unhandled promise
+rejection (silent in the UI, raw in the console), the export showed
+`String(err)` to the student, and "No upcoming reminders." was a
+dead end. Now all of it routes through pure logic in
+`lib/feedback.ts`: `friendlyError` passes a plain backend detail
+through unchanged but replaces anything technical (fetch TypeError,
+bare "Request failed (500)", stringified objects, empty/over-long
+messages) with an action-specific sentence that names what did not
+happen and the next step. App.tsx wraps every action: a failed save
+keeps the form open with its entries, a failed dashboard load shows
+a retry panel instead of a blank page, and the error banner is
+dismissible. Empty states name the next action, and the reminders
+empty state branches on whether any date is tracked — the honest
+explanation differs (reminders are automatic once a date exists vs.
+turn on earlier offsets). 9 unit tests cover the mapping and both
+empty-state branches. Honest limit: the form/chat/reset components
+still use their own local fallbacks rather than this helper.
+
 **"Can a student read the privacy promise before signing up?"**
 Yes — Phase C step 4, shipped 2026-12-18. The Privacy Policy, Terms
 of Use, and DSO Disclaimer are first-class pages linked from the

@@ -6,6 +6,12 @@ import { resetTokenFromHash } from "./lib/reset";
 import Onboarding from "./components/Onboarding";
 import { shouldShowOnboarding } from "./lib/onboarding";
 import TrustPage from "./components/TrustPage";
+import {
+  friendlyError,
+  loadFailedMessage,
+  noDocumentsMessage,
+  noRemindersMessage,
+} from "./lib/feedback";
 import type { TrustPageId } from "./lib/trust";
 import DocumentCard from "./components/DocumentCard";
 import DocumentForm from "./components/DocumentForm";
@@ -67,9 +73,14 @@ export default function App() {
   }
 
   const refresh = useCallback(async () => {
-    const [dash, rems] = await Promise.all([api.dashboard(), api.reminders()]);
-    setDashboard(dash);
-    setReminders(rems);
+    try {
+      const [dash, rems] = await Promise.all([api.dashboard(), api.reminders()]);
+      setDashboard(dash);
+      setReminders(rems);
+      setError(null);
+    } catch (err) {
+      setError(friendlyError(err, "load"));
+    }
   }, []);
 
   useEffect(() => {
@@ -90,14 +101,26 @@ export default function App() {
   }
 
   async function logout() {
-    await api.logout();
+    try {
+      await api.logout();
+    } catch (err) {
+      // api.logout clears the local token in a finally block, so the
+      // student is signed out on this device either way.
+      setError(friendlyError(err, "logout"));
+    }
     setUser(null);
     setDashboard(null);
   }
 
   async function saveDocument(input: DocumentInput) {
-    if (editing === "new") await api.createDocument(input);
-    else if (editing) await api.updateDocument(editing.id, input);
+    try {
+      if (editing === "new") await api.createDocument(input);
+      else if (editing) await api.updateDocument(editing.id, input);
+    } catch (err) {
+      // Keep the form open with the student's entries intact.
+      setError(friendlyError(err, "save"));
+      return;
+    }
     setEditing(null);
     setPresetType(undefined);
     await refresh();
@@ -110,12 +133,21 @@ export default function App() {
 
   async function deleteDocument(doc: TrackedDocument) {
     if (!window.confirm(`Stop tracking ${doc.label || doc.type}?`)) return;
-    await api.deleteDocument(doc.id);
+    try {
+      await api.deleteDocument(doc.id);
+    } catch (err) {
+      setError(friendlyError(err, "delete"));
+      return;
+    }
     await refresh();
   }
 
   async function showGuidance(type: DocumentType) {
-    setGuidance(await api.guidance(type));
+    try {
+      setGuidance(await api.guidance(type));
+    } catch (err) {
+      setError(friendlyError(err, "guidance"));
+    }
   }
 
   async function toggleOffset(offset: number) {
@@ -131,7 +163,7 @@ export default function App() {
       setUser(await api.updateReminderSettings(next));
       await refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not update reminders.");
+      setError(friendlyError(err, "reminders"));
     }
   }
 
@@ -197,7 +229,11 @@ export default function App() {
           <button
             type="button"
             className="secondary"
-            onClick={() => api.downloadIcal().catch((e) => setError(String(e)))}
+            onClick={() =>
+              api
+                .downloadIcal()
+                .catch((e) => setError(friendlyError(e, "export")))
+            }
           >
             Export calendar (.ics)
           </button>
@@ -207,7 +243,26 @@ export default function App() {
         </div>
       </header>
 
-      {error && <p className="error" role="alert">{error}</p>}
+      {error && (
+        <p className="error" role="alert">
+          {error}{" "}
+          <button type="button" className="link" onClick={() => setError(null)}>
+            Dismiss
+          </button>
+        </p>
+      )}
+
+      {user && !dashboard && (
+        <section className="guidance-panel" aria-label="Could not load">
+          <h2>Your dates did not load</h2>
+          <p>{loadFailedMessage()}</p>
+          <div className="form-actions">
+            <button type="button" onClick={() => void refresh()}>
+              Try again
+            </button>
+          </div>
+        </section>
+      )}
 
       {summary && (
         <section className="summary-grid" aria-label="Status summary">
@@ -258,10 +313,7 @@ export default function App() {
           />
         )}
         {dashboard?.documents.length === 0 && editing === null && (
-          <p className="empty">
-            Nothing tracked yet. Add your passport, I-20 program end date,
-            travel signature — dates only, never document numbers.
-          </p>
+          <p className="empty">{noDocumentsMessage()}</p>
         )}
         <div className="document-list">
           {dashboard?.documents.map((doc) => (
@@ -326,7 +378,9 @@ export default function App() {
             ))}
           </ul>
         ) : (
-          <p className="empty">No upcoming reminders.</p>
+          <p className="empty">
+            {noRemindersMessage((dashboard?.documents.length ?? 0) > 0)}
+          </p>
         )}
       </section>
 

@@ -293,8 +293,18 @@ Features:
    (JD evidence: frontend quality bar.)
 5. **E2E tests** — Playwright flows a student actually takes: sign up →
    add dates → see urgency → ask agent → export calendar. In CI.
-6. **Empty/error states** — every screen answers "what do I do next?";
-   no dead ends, no raw error text.
+6. **Empty/error states** — ✅ implemented 2026-12-20: empty states
+   name the next action (no dates → the add button; no reminders →
+   automatic creation / earlier offsets, depending on whether dates
+   are tracked), every dashboard action is failure-safe (a failed
+   save keeps the form open, a failed load shows a retry panel, a
+   failed delete leaves the date tracked), and `lib/feedback.ts`
+   guarantees students see only plain sentences with a next step —
+   plain backend details pass through, technical messages (fetch
+   TypeErrors, bare status failures, stringified objects) are
+   replaced. Error banner is dismissible. 9 new frontend tests.
+   Remaining: the same treatment inside the individual form/chat
+   components still uses their local fallbacks.
 
 **Definition of done:** a new student on a phone goes from signup to three
 tracked dates with reminders set, unassisted; axe clean; E2E suite green in CI.

@@ -270,6 +270,19 @@ to matter and plain-language guidance on where renewal actually happens.
   note: axe runs under jsdom, which has no layout engine, so its
   colour-contrast rule is excluded from the automated suite —
   contrast remains a manual-review item, not a claimed pass.
+- **Empty & error states** (Phase D step 6) — every empty surface
+  now says what to do next: no dates tracked points at the add
+  button, and no reminders explains they are created automatically
+  when a date is tracked (or, with dates tracked, that they appear
+  as a date gets closer and earlier offsets can be turned on).
+  Every dashboard action — loading, saving, deleting, guidance,
+  reminder settings, calendar export, logout — is failure-safe:
+  a failed save keeps the form open with its entries, a failed
+  dashboard load shows a "Try again" panel instead of a blank
+  page, and students only ever see a plain sentence with a next
+  step (pure logic in `lib/feedback.ts`: plain backend messages
+  pass through, technical text like a fetch TypeError is replaced),
+  never raw error text. The error banner can be dismissed.
 - **Trust pages** (Phase C step 4) — the Privacy Policy, Terms of
   Use, and DSO Disclaimer are first-class pages in the app, linked
   from the sign-in screen (before you create an account, where the
@@ -540,7 +553,7 @@ cookies + HSTS.
 
 ```bash
 cd backend && python -m pytest -q   # 142 tests (incl. the 56-case agent eval set): auth, password reset (no-enumeration requests, hash-only single-use expiring tokens, supersede-on-new-request, session revocation on reset), CRUD, status edges, reminders, email delivery + worker failure handling, scheduler timezones + restart idempotency, reminder queue dedupe/claim/ack/recovery, reminder preferences (channel, quiet hours, snooze, acknowledge), WhatsApp notifier payloads/validation/retries, deployment packaging (Docker/Compose/Postgres wiring), backup/restore drill (round-trip, tamper refusal, non-empty-target refusal), account export/deletion (own-data-only, no credential material, password-gated delete), iCal, privacy, security regressions, agent tools + chat guardrails
-cd frontend && npm test             # 44 tests: chat panel logic (starter questions, send guard, guardrail labels, message handling) + trust-page content (privacy/terms/disclaimer pages present, dates-not-documents promise, DSO boundary on every page, no perfect-security or guaranteed-delivery claims) + onboarding logic (three starter dates in order, where-to-find guidance that never asks for a number, progress/completion from tracked types only) + password-reset link parsing (fragment token extraction, junk rejection) + accessibility (axe-core over eight rendered components with zero violations, skip-link/focus/touch-target/reduced-motion guarantees)
+cd frontend && npm test             # 53 tests: empty/error-state feedback (plain backend messages pass through, technical errors replaced with a next step, empty states that name the next action) + chat panel logic (starter questions, send guard, guardrail labels, message handling) + trust-page content (privacy/terms/disclaimer pages present, dates-not-documents promise, DSO boundary on every page, no perfect-security or guaranteed-delivery claims) + onboarding logic (three starter dates in order, where-to-find guidance that never asks for a number, progress/completion from tracked types only) + password-reset link parsing (fragment token extraction, junk rejection) + accessibility (axe-core over eight rendered components with zero violations, skip-link/focus/touch-target/reduced-motion guarantees)
 cd frontend && npm run build        # typecheck + production build
 ```
 
