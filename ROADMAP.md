@@ -235,10 +235,21 @@ Features:
    401 with the account untouched; correct password → 204 and the
    session is dead). Remaining before "done": dashboard buttons
    (Phase D polish).
-6. **Production hardening** — password reset flow and MFA remain;
-   session revocation, auth rate limiting, and dependency scanning in CI
-   shipped early in the 2026-12-14 audit/hardening pass (see SECURITY.md).
-   Agent-endpoint rate limits land with Phase A.
+6. **Production hardening** — ◐ password reset implemented
+   2026-12-20: `POST /auth/password-reset/request` answers identically
+   for registered and unregistered emails (timing equalized,
+   rate-limited per IP and per email); the token is hash-only,
+   single-use, expiring (1 hour default), superseded by a newer
+   request, and carried in the emailed link's URL fragment; a
+   successful reset revokes every session. Delivery uses the reminder
+   SMTP settings when `STAYVALID_NOTIFIER=email`; the console mailer
+   prints the link locally for development/demo and refuses in
+   production. Verified live against a real server process (request →
+   link → confirm → old password 401 / new password 200 / token reuse
+   400). MFA remains. Session revocation, auth rate limiting, and
+   dependency scanning in CI shipped early in the 2026-12-14
+   audit/hardening pass (see SECURITY.md). Agent-endpoint rate limits
+   land with Phase A.
 
 **Definition of done:** public HTTPS URL, demo account works on it, backups
 restore-tested, privacy/terms live, delete/export verified end to end,

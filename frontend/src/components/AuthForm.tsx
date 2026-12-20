@@ -5,9 +5,11 @@ import type { TrustPageId } from "../lib/trust";
 export default function AuthForm({
   onAuthenticated,
   onShowTrust,
+  onForgotPassword,
 }: {
   onAuthenticated: (user: User) => void;
   onShowTrust: (id: TrustPageId) => void;
+  onForgotPassword: () => void;
 }) {
   const [mode, setMode] = useState<"login" | "register">("login");
   const [email, setEmail] = useState("");
@@ -97,6 +99,13 @@ export default function AuthForm({
       <button type="button" className="secondary" onClick={tryDemo} disabled={busy}>
         Try the demo account
       </button>
+      {mode === "login" && (
+        <p className="switch-mode">
+          <button type="button" className="link" onClick={onForgotPassword}>
+            Forgot password?
+          </button>
+        </p>
+      )}
       <p className="switch-mode">
         {mode === "login" ? (
           <>

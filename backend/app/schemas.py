@@ -42,6 +42,12 @@ def _reject_document_numbers(value: str | None) -> str | None:
     return value
 
 
+def _reject_common_password(value: str) -> str:
+    if value.lower() in _COMMON_PASSWORDS:
+        raise ValueError("That password is too common. Choose another.")
+    return value
+
+
 class RegisterIn(StrictModel):
     email: EmailStr
     password: str = Field(min_length=10, max_length=128)
@@ -51,12 +57,26 @@ class RegisterIn(StrictModel):
         _reject_document_numbers
     )
 
-    @field_validator("password")
-    @classmethod
-    def not_common(cls, value: str) -> str:
-        if value.lower() in _COMMON_PASSWORDS:
-            raise ValueError("That password is too common. Choose another.")
-        return value
+    _password_strength = field_validator("password")(_reject_common_password)
+
+
+class PasswordResetRequestIn(StrictModel):
+    """Ask for a reset link. The response is identical whether or not
+    the email has an account — this endpoint must never enumerate."""
+
+    email: EmailStr
+
+
+class PasswordResetConfirmIn(StrictModel):
+    """Spend a reset token. The new password follows exactly the same
+    rules as at registration (length + common-password denylist)."""
+
+    token: str = Field(min_length=20, max_length=200)
+    new_password: str = Field(min_length=10, max_length=128)
+
+    _password_strength = field_validator("new_password")(
+        _reject_common_password
+    )
 
 
 class LoginIn(StrictModel):

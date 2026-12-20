@@ -51,6 +51,18 @@ class Settings:
     refresh_token_ttl_days: int = int(
         os.getenv("STAYVALID_REFRESH_TOKEN_TTL_DAYS", "14")
     )
+    # Password reset (Phase C step 6): a reset link lives for one hour
+    # by default — long enough to reach an inbox and be used, short
+    # enough that a stale link in an old mailbox is worthless.
+    password_reset_ttl_minutes: int = int(
+        os.getenv("STAYVALID_PASSWORD_RESET_TTL_MINUTES", "60")
+    )
+    # Public base URL of the frontend, used to build the reset link
+    # emailed to the student (the token rides in the URL fragment,
+    # which browsers never send to a server or write to server logs).
+    app_base_url: str = os.getenv(
+        "STAYVALID_APP_BASE_URL", "http://localhost:5173"
+    ).rstrip("/")
     algorithm: str = "HS256"
     # Reminder delivery. Console is the local/demo default; "email"
     # sends real mail over SMTP and fails fast at worker start when

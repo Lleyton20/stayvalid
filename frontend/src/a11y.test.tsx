@@ -9,6 +9,7 @@ import AuthForm from "./components/AuthForm";
 import DocumentCard from "./components/DocumentCard";
 import DocumentForm from "./components/DocumentForm";
 import Onboarding from "./components/Onboarding";
+import PasswordReset from "./components/PasswordReset";
 import TrustPage from "./components/TrustPage";
 import type { TrackedDocument } from "./lib/api";
 
@@ -50,7 +51,25 @@ afterEach(() => cleanup());
 describe("axe over the real components", () => {
   it("sign-in form has no violations", async () => {
     const { container } = render(
-      <AuthForm onAuthenticated={vi.fn()} onShowTrust={vi.fn()} />,
+      <AuthForm
+        onAuthenticated={vi.fn()}
+        onShowTrust={vi.fn()}
+        onForgotPassword={vi.fn()}
+      />,
+    );
+    await expectNoAxeViolations(container);
+  });
+
+  it("password reset request form has no violations", async () => {
+    const { container } = render(
+      <PasswordReset token={null} onDone={vi.fn()} />,
+    );
+    await expectNoAxeViolations(container);
+  });
+
+  it("password reset confirm form has no violations", async () => {
+    const { container } = render(
+      <PasswordReset token={"a".repeat(43)} onDone={vi.fn()} />,
     );
     await expectNoAxeViolations(container);
   });

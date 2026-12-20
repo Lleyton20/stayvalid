@@ -27,6 +27,12 @@ ship before public disclosure.
   rotating, single-use refresh tokens in an httpOnly cookie with
   hash-only storage, reuse detection (family revocation), logout and
   logout-everywhere revocation. See ARCHITECTURE.md "Auth flow".
+- **Password reset**: request responses are identical for registered
+  and unregistered emails (timing equalized, rate-limited per IP and
+  per email); tokens are hash-only, single-use, expiring (1 hour by
+  default), superseded by a newer request, and carried in the emailed
+  link's URL fragment so they never reach server logs; a successful
+  reset revokes every session.
 - **Rate limiting**: login/register/demo/refresh throttled per IP (and
   per account for login) with `429 + Retry-After`.
 - **Authorization**: every resource scoped by owner; other users'
@@ -89,8 +95,12 @@ layer (ROADMAP Phase A).
 
 ## Known limitations (honest list)
 
-- No password reset flow yet (ROADMAP Phase C) — a locked-out student
-  currently needs maintainer help.
+- Password reset exists (Phase C step 6) but inherits the email
+  caveat: with the console mailer the link is printed locally
+  (development/demo only — the console mailer refuses in
+  production); a live reset email needs SMTP configured. Reset
+  tokens are hash-only, single-use, expiring, and superseded by a
+  newer request, and a successful reset revokes every session.
 - Rate limiting is per-process; multi-instance deployments need the
   Redis move described in ARCHITECTURE.md.
 - No MFA yet; email verification not yet required at registration.

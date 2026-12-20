@@ -172,6 +172,21 @@ export const api = {
       body: JSON.stringify({ email, password }),
     }),
   demo: () => request<TokenResponse>("/auth/demo", { method: "POST" }),
+  /**
+   * Password reset (Phase C step 6). The request endpoint answers the
+   * same way whether or not the email has an account, so the UI shows
+   * one generic "check your email" message either way.
+   */
+  requestPasswordReset: (email: string) =>
+    request<{ detail: string }>("/auth/password-reset/request", {
+      method: "POST",
+      body: JSON.stringify({ email }),
+    }),
+  confirmPasswordReset: (token: string, newPassword: string) =>
+    request<void>("/auth/password-reset/confirm", {
+      method: "POST",
+      body: JSON.stringify({ token, new_password: newPassword }),
+    }),
   async logout(): Promise<void> {
     try {
       await fetch(`${BASE}/auth/logout`, {

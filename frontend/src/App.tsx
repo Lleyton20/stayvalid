@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import AgentChat from "./components/AgentChat";
 import AuthForm from "./components/AuthForm";
+import PasswordReset from "./components/PasswordReset";
+import { resetTokenFromHash } from "./lib/reset";
 import Onboarding from "./components/Onboarding";
 import { shouldShowOnboarding } from "./lib/onboarding";
 import TrustPage from "./components/TrustPage";
@@ -46,6 +48,23 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [trustPage, setTrustPage] = useState<TrustPageId | null>(null);
+  // Password reset (Phase C step 6): a reset link lands on
+  // `/#reset=<token>`; "Forgot password?" opens the same card without
+  // a token. `undefined` = card closed, `null` token = request mode.
+  const [resetToken, setResetToken] = useState<string | null | undefined>(
+    () =>
+      typeof window === "undefined"
+        ? undefined
+        : (resetTokenFromHash(window.location.hash) ?? undefined),
+  );
+
+  function closeReset() {
+    setResetToken(undefined);
+    // Drop the fragment so the spent token does not linger in the URL.
+    if (window.location.hash.startsWith("#reset=")) {
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+  }
 
   const refresh = useCallback(async () => {
     const [dash, rems] = await Promise.all([api.dashboard(), api.reminders()]);
@@ -144,10 +163,15 @@ export default function App() {
       <>
         <SkipLink />
         <main id="main-content" tabIndex={-1} className="centered">
-          <AuthForm
-            onAuthenticated={handleAuthenticated}
-            onShowTrust={setTrustPage}
-          />
+          {resetToken !== undefined ? (
+            <PasswordReset token={resetToken} onDone={closeReset} />
+          ) : (
+            <AuthForm
+              onAuthenticated={handleAuthenticated}
+              onShowTrust={setTrustPage}
+              onForgotPassword={() => setResetToken(null)}
+            />
+          )}
         </main>
       </>
     );

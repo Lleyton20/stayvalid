@@ -68,6 +68,7 @@ def test_backup_restore_round_trip(tmp_path):
         "documents": 1,
         "reminders": 1,
         "refresh_tokens": 0,
+        "password_reset_tokens": 0,
     }
     assert verify_backup(path)["checksum"] == manifest["checksum"]
 

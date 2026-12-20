@@ -18,9 +18,21 @@ from ..database import get_db
 from ..deps import current_user
 from ..models import User
 from ..ratelimit import client_ip, limiter
-from ..schemas import LoginIn, RegisterIn, TokenOut, UserOut
+from ..schemas import (
+    LoginIn,
+    PasswordResetConfirmIn,
+    PasswordResetRequestIn,
+    RegisterIn,
+    TokenOut,
+    UserOut,
+)
 from ..security import create_access_token, hash_password, verify_dummy, verify_password
 from ..services.demo import ensure_demo_user
+from ..services.password_reset import (
+    confirm_password_reset,
+    get_reset_mailer,
+    request_password_reset,
+)
 from ..services.sessions import (
     issue_refresh_token,
     revoke_all_sessions,
@@ -187,6 +199,53 @@ def logout_all(
 ) -> None:
     revoke_all_sessions(db, user)
     response.delete_cookie(REFRESH_COOKIE, path="/auth")
+    response.headers["Cache-Control"] = "no-store"
+
+
+@router.post("/password-reset/request", status_code=202)
+def password_reset_request(
+    payload: PasswordResetRequestIn,
+    request: Request,
+    db: Session = Depends(get_db),
+) -> dict:
+    """Ask for a reset link. The response is deliberately identical
+    whether or not the email has an account (no enumeration), and an
+    unknown email burns a dummy Argon2 verify so timing matches too."""
+    ip = client_ip(request)
+    email = payload.email.lower()
+    limiter.check(f"reset-request-ip:{ip}", limit=10, window_seconds=3600)
+    limiter.check(f"reset-request:{email}", limit=3, window_seconds=3600)
+    created = request_password_reset(db, email, get_reset_mailer())
+    if not created:
+        verify_dummy("stayvalid-reset-timing-dummy")
+    return {
+        "detail": (
+            "If an account exists for that email, a password reset "
+            "link is on its way."
+        )
+    }
+
+
+@router.post("/password-reset/confirm", status_code=204)
+def password_reset_confirm(
+    payload: PasswordResetConfirmIn,
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+) -> None:
+    """Spend a reset token. One generic failure for every bad token —
+    unknown, used, superseded, and expired are indistinguishable. A
+    successful reset revokes every session (see the service)."""
+    limiter.check(
+        f"reset-confirm:{client_ip(request)}", limit=10, window_seconds=300
+    )
+    user = confirm_password_reset(db, payload.token, payload.new_password)
+    if user is None:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            "That reset link is invalid or has expired. "
+            "Request a new one.",
+        )
     response.headers["Cache-Control"] = "no-store"
 
 

@@ -200,7 +200,13 @@ an old one revokes the whole token family, which is the theft signal.
 Logout revokes the family; logout-everywhere bumps a token version that
 instantly invalidates outstanding access JWTs. Auth endpoints are rate
 limited, and login timing is equalized so responses don't reveal whether
-an email is registered.
+an email is registered. Password reset (Phase C step 6) follows the same
+discipline: the request answers identically for registered and
+unregistered emails, only a hash of the single-use, expiring token is
+stored, the token travels in the emailed link's URL fragment (never
+sent to a server), and a successful reset revokes every session —
+exactly the moment a possibly-compromised account must sign out
+everywhere.
 
 **"Where are the security boundaries?"**
 Four layers, each tested: the schema has no identifier columns; the API
@@ -209,7 +215,7 @@ free text rejects document-number-shaped input and control characters;
 logs never contain recipient emails or reminder bodies. Authorization is
 owner-scoped everywhere and other users' resources return 404. The threat
 model and honest limitations are in SECURITY.md — including what isn't
-done yet (password reset, MFA, deployment hardening).
+done yet (MFA, deployment hardening).
 
 **"How is the codebase organized so it stays easy to build on?"**
 Routers do HTTP only, services hold business logic (pure functions where
@@ -333,13 +339,16 @@ code is treated as a bug, not a copy edit.
 
 **"What did you deliberately not build?"**
 A live-verified email send (needs provider credentials; the scheduler
-worker itself is built and tested, just not deployed yet), password reset, document uploads (by design — never),
+worker itself is built and tested, just not deployed yet), document uploads (by design — never),
 and case-specific immigration advice (by design — guidance is generic with a
 DSO disclaimer). Each is listed in the README limitations.
 
 ## Numbers you can safely cite
 
-- 129 backend tests passing (including the 56-case agent eval set) (auth + session rotation/reuse detection,
+- 142 backend tests passing (including the 56-case agent eval set) (auth + session rotation/reuse detection,
+  password reset (identical responses for known/unknown emails,
+  hash-only single-use expiring tokens, supersede-on-new-request,
+  every session revoked on reset),
   agent-tool validation/ownership/confirmation guardrails,
   chat refusal/escalation guardrails,
   CRUD + ownership isolation, status boundaries, leap-year/month-clamping,
@@ -355,14 +364,18 @@ DSO disclaimer). Each is listed in the README limitations.
   cascading to documents/reminders/sessions),
   iCal output/escaping, privacy
   schema/API enforcement, security regressions from the 2026-12-14 audit)
-- 25 frontend tests passing (Vitest: chat starter questions cover each
+- 44 frontend tests passing (Vitest: chat starter questions cover each
   planner intent and never request a document number, send guard mirrors
   the backend's 1000-character limit, guardrail labels, immutable
   message handling; trust-page content — all three pages present,
   never-collected list, DSO boundary on every page, no
   perfect-security or guaranteed-delivery claims; onboarding — three
   starter dates in order, where-to-find guidance that never asks for
-  a number, progress/completion from tracked starter types only)
+  a number, progress/completion from tracked starter types only;
+  password-reset link parsing — fragment token extraction with junk
+  rejected; accessibility — axe-core over the eight rendered
+  components with zero violations, skip-link/focus/touch-target/
+  reduced-motion guarantees)
 - 7 document types, 4 status levels, 12 configurable reminder offsets
 - Frontend typechecks strict and builds; CI runs backend tests, frontend
   tests + build, and pip-audit/npm-audit dependency scans on every push

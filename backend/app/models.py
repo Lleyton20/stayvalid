@@ -90,6 +90,9 @@ class User(Base):
     refresh_tokens: Mapped[list["RefreshToken"]] = relationship(
         back_populates="owner", cascade="all, delete-orphan"
     )
+    password_reset_tokens: Mapped[list["PasswordResetToken"]] = relationship(
+        back_populates="owner", cascade="all, delete-orphan"
+    )
 
     @property
     def offsets(self) -> list[int]:
@@ -183,3 +186,34 @@ class RefreshToken(Base):
     )
 
     owner: Mapped[User] = relationship(back_populates="refresh_tokens")
+
+
+class PasswordResetToken(Base):
+    """A single-use, expiring password-reset token (hash only).
+
+    Same storage discipline as RefreshToken: the raw token travels
+    only in the emailed link; the database holds a SHA-256 hash, so a
+    database leak hands out no usable reset links. Requesting a new
+    link supersedes every still-unused one for the account, and a
+    successful reset spends the token and revokes every session (see
+    services/password_reset.py).
+    """
+
+    __tablename__ = "password_reset_tokens"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    token_hash: Mapped[str] = mapped_column(
+        String(64), unique=True, index=True
+    )
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    used_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow
+    )
+
+    owner: Mapped[User] = relationship(back_populates="password_reset_tokens")

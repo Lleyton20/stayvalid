@@ -56,7 +56,10 @@ to matter and plain-language guidance on where renewal actually happens.
 
 - **Accounts** — register/login, Argon2-hashed passwords, 30-minute
   access tokens in memory + rotating httpOnly refresh cookies,
-  auth rate limiting, logout-everywhere revocation
+  auth rate limiting, logout-everywhere revocation, and a password
+  reset flow whose request never reveals whether an email is
+  registered (single-use, expiring, hash-only tokens; a successful
+  reset signs out every device)
 - **Document tracking** — passport, F-1 visa, I-20 program end, EAD card,
   driver's license/state ID, travel signature, custom; expiry date, optional
   issue date and notes
@@ -219,6 +222,30 @@ to matter and plain-language guidance on where renewal actually happens.
 
   Honest note: export and deletion are API-level today — dashboard
   buttons land with the Phase D polish pass.
+- **Password reset** (Phase C step 6) — "Forgot password?" on the
+  sign-in screen emails a reset link (`POST /auth/password-reset/
+  request` → `POST /auth/password-reset/confirm`). The request
+  answers identically whether or not the email is registered (with
+  timing equalized), so it cannot enumerate students. Only a SHA-256
+  hash of the token is stored; the token rides in the link's URL
+  fragment, which browsers never send to a server; it works once,
+  expires in an hour by default, and a newer request supersedes it.
+  A successful reset signs out every device (all refresh tokens
+  revoked, access tokens invalidated). Verified live against a real
+  server process (console mailer, 2026-12-20):
+
+  ```text
+  request (registered email)   → 202 "If an account exists for that email…"
+  request (unregistered email) → 202 "If an account exists for that email…"
+  confirm with the link's token → 204; login with old password → 401
+  login with new password → 200; confirming the same token again → 400
+  ```
+
+  Honest note: with the default console mailer the link is printed
+  locally (development/demo); a live reset email needs SMTP
+  configured, and the console mailer refuses in production rather
+  than print a link to logs. MFA is the remaining Phase C hardening
+  item.
 - **Guided onboarding** (Phase D step 1) — a new student sees a
   "Start with your three most important dates" panel until passport
   expiry, I-20 program end, and travel signature are all tracked.
@@ -238,8 +265,8 @@ to matter and plain-language guidance on where renewal actually happens.
   the loading state is a polite live region and every error message
   is announced as an alert (`role="alert"`); reduced-motion
   preferences are honoured. An automated axe-core suite renders the
-  six main components (sign-in, chat, document card + form,
-  onboarding, trust page) and fails CI on any violation. Honest
+  main components (sign-in, password reset, chat, document card +
+  form, onboarding, trust page) and fails CI on any violation. Honest
   note: axe runs under jsdom, which has no layout engine, so its
   colour-contrast rule is excluded from the automated suite —
   contrast remains a manual-review item, not a claimed pass.
@@ -425,6 +452,8 @@ cookies + HSTS.
 | POST | `/auth/logout` | cookie | Revoke session family |
 | POST | `/auth/logout-all` | ✓ | Revoke all sessions + access tokens |
 | POST | `/auth/demo` | – | Demo account with refreshed sample dates |
+| POST | `/auth/password-reset/request` | – | Ask for a reset link (identical response whether or not the email is registered) |
+| POST | `/auth/password-reset/confirm` | – | Spend a reset token once; sets the new password and revokes every session |
 | GET | `/auth/me` | ✓ | Current user + reminder offsets |
 | GET | `/dashboard` | ✓ | Status summary + urgency-sorted documents |
 | GET/POST | `/documents` | ✓ | List / create tracked dates |
@@ -486,7 +515,12 @@ cookies + HSTS.
   and the channel cannot be selected until the opt-in flow and
   Meta's account/template approvals are done — see
   `docs/WHATSAPP.md`.
-- No password reset flow or MFA yet (ROADMAP Phase C).
+- No MFA yet (ROADMAP Phase C). Password reset is built end to end,
+  but with the console mailer (the local/demo default) the link is
+  printed locally rather than emailed; a live reset email needs the
+  SMTP settings configured (`STAYVALID_NOTIFIER=email`), and in
+  production the console mailer refuses rather than print a link to
+  logs.
 - Accessibility: the axe-core suite runs in jsdom, so colour contrast
   is not automatically verified (manual review only), and there are
   no browser-level E2E tests yet (ROADMAP Phase D step 5).
@@ -505,8 +539,8 @@ cookies + HSTS.
 ## Tests
 
 ```bash
-cd backend && python -m pytest -q   # 129 tests (incl. the 56-case agent eval set): auth, CRUD, status edges, reminders, email delivery + worker failure handling, scheduler timezones + restart idempotency, reminder queue dedupe/claim/ack/recovery, reminder preferences (channel, quiet hours, snooze, acknowledge), WhatsApp notifier payloads/validation/retries, deployment packaging (Docker/Compose/Postgres wiring), backup/restore drill (round-trip, tamper refusal, non-empty-target refusal), account export/deletion (own-data-only, no credential material, password-gated delete), iCal, privacy, security regressions, agent tools + chat guardrails
-cd frontend && npm test             # 37 tests: chat panel logic (starter questions, send guard, guardrail labels, message handling) + trust-page content (privacy/terms/disclaimer pages present, dates-not-documents promise, DSO boundary on every page, no perfect-security or guaranteed-delivery claims) + onboarding logic (three starter dates in order, where-to-find guidance that never asks for a number, progress/completion from tracked types only) + accessibility (axe-core over six rendered components with zero violations, skip-link/focus/touch-target/reduced-motion guarantees)
+cd backend && python -m pytest -q   # 142 tests (incl. the 56-case agent eval set): auth, password reset (no-enumeration requests, hash-only single-use expiring tokens, supersede-on-new-request, session revocation on reset), CRUD, status edges, reminders, email delivery + worker failure handling, scheduler timezones + restart idempotency, reminder queue dedupe/claim/ack/recovery, reminder preferences (channel, quiet hours, snooze, acknowledge), WhatsApp notifier payloads/validation/retries, deployment packaging (Docker/Compose/Postgres wiring), backup/restore drill (round-trip, tamper refusal, non-empty-target refusal), account export/deletion (own-data-only, no credential material, password-gated delete), iCal, privacy, security regressions, agent tools + chat guardrails
+cd frontend && npm test             # 44 tests: chat panel logic (starter questions, send guard, guardrail labels, message handling) + trust-page content (privacy/terms/disclaimer pages present, dates-not-documents promise, DSO boundary on every page, no perfect-security or guaranteed-delivery claims) + onboarding logic (three starter dates in order, where-to-find guidance that never asks for a number, progress/completion from tracked types only) + password-reset link parsing (fragment token extraction, junk rejection) + accessibility (axe-core over eight rendered components with zero violations, skip-link/focus/touch-target/reduced-motion guarantees)
 cd frontend && npm run build        # typecheck + production build
 ```
 
