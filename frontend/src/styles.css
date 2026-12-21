@@ -206,6 +206,54 @@ button.starter-chip {
   .document-card { grid-template-columns: 1fr; }
 }
 
+/* Mobile-first pass (ROADMAP Phase D step 2) */
+
+/* Form controls at 16px: below that, iOS Safari auto-zooms on focus,
+   which shifts the layout under a student mid-form. */
+input, select, textarea { font-size: 1rem; }
+
+/* Nothing may force horizontal scrolling on a narrow phone: images
+   shrink, and long unbroken text (labels, notes, chat replies) wraps
+   instead of pushing the card wider than the screen. */
+img { max-width: 100%; }
+.document-card, .chat-message, .summary-card, .onboarding-panel {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+@media (max-width: 640px) {
+  /* Tighter page chrome on phones, plus the notch/home-indicator
+     safe areas (needs viewport-fit=cover in index.html). */
+  .layout {
+    padding: 1.25rem max(0.85rem, env(safe-area-inset-right))
+      calc(2rem + env(safe-area-inset-bottom))
+      max(0.85rem, env(safe-area-inset-left));
+    gap: 1.25rem;
+  }
+  .centered {
+    padding: 1rem max(0.85rem, env(safe-area-inset-right))
+      calc(1rem + env(safe-area-inset-bottom))
+      max(0.85rem, env(safe-area-inset-left));
+  }
+  h1 { font-size: 1.55rem; }
+  .auth-card, .document-form, .guidance-panel, .chat-panel,
+  .onboarding-panel, .trust-page { padding: 1.1rem; }
+
+  /* Status counts stay a scannable 2×2 grid instead of one tall stack. */
+  .summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .summary-card strong { font-size: 1.35rem; }
+
+  /* Action rows stretch full-width so every button is an easy thumb
+     target on a cheap Android over campus Wi-Fi. */
+  .header-actions, .form-actions { width: 100%; }
+  .header-actions button, .form-actions button { flex: 1 1 auto; }
+  .document-actions { flex-wrap: wrap; }
+
+  /* Chat bubbles use nearly the full width on a phone. */
+  .chat-message { max-width: 96%; }
+  .onboarding-step { display: grid; }
+}
+
 /* Accessibility pass (ROADMAP Phase D step 4) */
 
 /* Visible focus for keyboard users on every interactive element. */

@@ -270,6 +270,18 @@ to matter and plain-language guidance on where renewal actually happens.
   note: axe runs under jsdom, which has no layout engine, so its
   colour-contrast rule is excluded from the automated suite —
   contrast remains a manual-review item, not a claimed pass.
+- **Mobile-first UI** (Phase D step 2) — the app is designed for the
+  phone a stressed student actually has: form controls render at
+  16px so iOS Safari never auto-zooms mid-form, page padding honours
+  notch/home-indicator safe areas (`viewport-fit=cover` + `env()`),
+  the status counts stay a scannable 2×2 grid on small screens,
+  header/form action buttons stretch full-width as easy thumb
+  targets, chat bubbles widen to 96%, panels use compact padding,
+  and long labels/notes wrap instead of forcing horizontal scrolling.
+  The guarantees are pinned by source-level tests in
+  `src/mobile.test.ts` (jsdom has no layout engine — the same seam
+  the accessibility suite uses). Honest note: no real-device pass has
+  been done yet; this is stylesheet-level proof, not a device lab.
 - **Empty & error states** (Phase D step 6) — every empty surface
   now says what to do next: no dates tracked points at the add
   button, and no reminders explains they are created automatically
@@ -553,7 +565,7 @@ cookies + HSTS.
 
 ```bash
 cd backend && python -m pytest -q   # 142 tests (incl. the 56-case agent eval set): auth, password reset (no-enumeration requests, hash-only single-use expiring tokens, supersede-on-new-request, session revocation on reset), CRUD, status edges, reminders, email delivery + worker failure handling, scheduler timezones + restart idempotency, reminder queue dedupe/claim/ack/recovery, reminder preferences (channel, quiet hours, snooze, acknowledge), WhatsApp notifier payloads/validation/retries, deployment packaging (Docker/Compose/Postgres wiring), backup/restore drill (round-trip, tamper refusal, non-empty-target refusal), account export/deletion (own-data-only, no credential material, password-gated delete), iCal, privacy, security regressions, agent tools + chat guardrails
-cd frontend && npm test             # 53 tests: empty/error-state feedback (plain backend messages pass through, technical errors replaced with a next step, empty states that name the next action) + chat panel logic (starter questions, send guard, guardrail labels, message handling) + trust-page content (privacy/terms/disclaimer pages present, dates-not-documents promise, DSO boundary on every page, no perfect-security or guaranteed-delivery claims) + onboarding logic (three starter dates in order, where-to-find guidance that never asks for a number, progress/completion from tracked types only) + password-reset link parsing (fragment token extraction, junk rejection) + accessibility (axe-core over eight rendered components with zero violations, skip-link/focus/touch-target/reduced-motion guarantees)
+cd frontend && npm test             # 60 tests: mobile-first guarantees (16px controls so iOS never auto-zooms, safe-area padding, 2-column status grid, full-width action buttons, no horizontal scrolling) + empty/error-state feedback (plain backend messages pass through, technical errors replaced with a next step, empty states that name the next action) + chat panel logic (starter questions, send guard, guardrail labels, message handling) + trust-page content (privacy/terms/disclaimer pages present, dates-not-documents promise, DSO boundary on every page, no perfect-security or guaranteed-delivery claims) + onboarding logic (three starter dates in order, where-to-find guidance that never asks for a number, progress/completion from tracked types only) + password-reset link parsing (fragment token extraction, junk rejection) + accessibility (axe-core over eight rendered components with zero violations, skip-link/focus/touch-target/reduced-motion guarantees)
 cd frontend && npm run build        # typecheck + production build
 ```
 

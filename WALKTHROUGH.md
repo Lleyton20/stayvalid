@@ -325,6 +325,24 @@ cannot compute colour contrast, so axe's contrast rule is disabled
 in the suite and contrast is a manual-review item; browser-level
 E2E tests are still Phase D step 5.
 
+**"Does it actually work on a phone?"**
+Phase D step 2, shipped 2026-12-21. The dashboard was desktop-first
+with a single 640px breakpoint; the mobile pass makes the phone the
+primary surface: form controls render at 16px (below that, iOS
+Safari auto-zooms on focus and shifts the form under the student),
+the viewport opts into `viewport-fit=cover` and page padding uses
+`env(safe-area-inset-*)` so content clears notches and the home
+indicator, status counts stay a scannable 2×2 grid instead of one
+tall stack, header/form buttons stretch full-width as thumb
+targets, chat bubbles widen to 96%, panels take compact padding,
+and long labels/notes wrap (`overflow-wrap`, `min-width: 0` on
+cards) instead of forcing horizontal scrolling. Proof is
+stylesheet-level: `src/mobile.test.ts` pins each guarantee the way
+the a11y suite pins skip links and touch targets, because jsdom
+has no layout engine. Honest limit: no real-device pass has been
+done — this is not a device-lab claim, and browser E2E (Phase D
+step 5) is still open.
+
 **"What happens when something is empty or goes wrong?"**
 Phase D step 6, shipped 2026-12-20. Before this pass, several
 dashboard actions had no error handling at all — a failed save,
@@ -385,7 +403,9 @@ DSO disclaimer). Each is listed in the README limitations.
   cascading to documents/reminders/sessions),
   iCal output/escaping, privacy
   schema/API enforcement, security regressions from the 2026-12-14 audit)
-- 44 frontend tests passing (Vitest: chat starter questions cover each
+- 60 frontend tests passing (Vitest: mobile-first guarantees — 16px
+  form controls, safe-area padding, 2-column status grid, full-width
+  action buttons, no horizontal scrolling; chat starter questions cover each
   planner intent and never request a document number, send guard mirrors
   the backend's 1000-character limit, guardrail labels, immutable
   message handling; trust-page content — all three pages present,

@@ -275,8 +275,14 @@ Features:
    Pure logic in `frontend/src/lib/onboarding.ts` + 7 unit tests
    (25 frontend total). Remaining: it is a panel, not a blocking
    wizard — students can add dates in any order.
-2. **Mobile-first UI pass** — the dashboard and chat designed phone-first;
-   large touch targets, works on a cheap Android over campus Wi-Fi.
+2. **Mobile-first UI pass** — ◐ implemented 2026-12-21: form controls
+   at 16px (no iOS focus auto-zoom), `viewport-fit=cover` + safe-area
+   padding, status counts as a 2×2 grid on phones, full-width action
+   buttons, 96%-wide chat bubbles, compact panel padding, and
+   wrap/min-width guards against horizontal scrolling — pinned by
+   7 source-level tests in `frontend/src/mobile.test.ts`. Remaining
+   before "done": a real-device pass (stylesheet-level proof only;
+   jsdom has no layout engine) and browser E2E (step 5).
 3. **PWA** — installable, offline view of your dates, push-notification
    groundwork (web push where supported).
 4. **Accessibility** — ◐ implemented 2026-12-19: skip-to-content link on
