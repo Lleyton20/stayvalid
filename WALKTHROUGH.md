@@ -343,6 +343,31 @@ has no layout engine. Honest limit: no real-device pass has been
 done — this is not a device-lab claim, and browser E2E (Phase D
 step 5) is still open.
 
+**"Can a student install it and see their dates offline?"**
+Phase D step 3, shipped 2026-12-21. The manifest
+(`public/manifest.webmanifest`, standalone display, theme colour
+matching the app, generated PNG icons including a maskable variant)
+makes StayValid installable, and the hand-written service worker
+(`public/sw.js` — no Workbox, so the rules are readable at a glance)
+caches only the app shell: navigations are network-first with the
+cached shell as the offline fallback, static assets are cache-first,
+and API requests are never cached at all. That last rule is the
+privacy design: Cache Storage would outlive logout, so student data
+reaches the device only through the app-level snapshot in
+`lib/pwa.ts` — the dashboard/reminder payloads the student already
+sees (no tokens exist in them by construction; the access token
+never leaves memory), saved on each successful load, labelled in
+the UI with its save time because offline dates can be stale, and
+erased by logout. A corrupt or wrong-version snapshot is refused,
+never guessed at. The worker also carries push groundwork (display
+a notification if one arrives) — no push server or subscription
+exists, and nothing claims one does. Proof: 10 tests (snapshot
+behaviour against an in-memory Storage; manifest/service-worker
+guarantees at source level, the jsdom seam again) plus the
+production build emitting manifest/sw.js/icons into `dist/`.
+Honest limit: no real-browser install or offline pass has been run
+yet — that is Phase D step 5 territory.
+
 **"What happens when something is empty or goes wrong?"**
 Phase D step 6, shipped 2026-12-20. Before this pass, several
 dashboard actions had no error handling at all — a failed save,
@@ -403,7 +428,10 @@ DSO disclaimer). Each is listed in the README limitations.
   cascading to documents/reminders/sessions),
   iCal output/escaping, privacy
   schema/API enforcement, security regressions from the 2026-12-14 audit)
-- 60 frontend tests passing (Vitest: mobile-first guarantees — 16px
+- 70 frontend tests passing (Vitest: PWA — offline snapshot
+  round-trip/validation/credential-free storage and logout erasure,
+  manifest installability with real PNG icons, service worker that
+  never caches API requests; mobile-first guarantees — 16px
   form controls, safe-area padding, 2-column status grid, full-width
   action buttons, no horizontal scrolling; chat starter questions cover each
   planner intent and never request a document number, send guard mirrors

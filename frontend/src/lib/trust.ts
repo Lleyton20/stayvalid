@@ -27,7 +27,7 @@ export interface TrustPage {
 }
 
 /** Shown on every trust page; bump when the content changes. */
-export const TRUST_LAST_UPDATED = "December 18, 2026";
+export const TRUST_LAST_UPDATED = "December 21, 2026";
 
 export const TRUST_PAGES: readonly TrustPage[] = [
   {
@@ -65,6 +65,7 @@ export const TRUST_PAGES: readonly TrustPage[] = [
           "Your reminder settings: how many days ahead to remind you, your timezone, your channel choice (email or in-app only), and any quiet hours you set",
           "Your reminder history: which reminders were scheduled, sent, snoozed, or acknowledged",
           "Session records that hold only a hash of your refresh token, so a stolen database copy cannot be used to sign in as you",
+          "On your own device only: if you use the installed (PWA) version, a copy of your tracked dates and reminders is kept in your browser's local storage so you can see them offline — it is labelled with when it was saved, erased when you log out, and never includes tokens or chat messages",
         ],
       },
       {

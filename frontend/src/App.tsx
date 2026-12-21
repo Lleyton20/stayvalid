@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import AgentChat from "./components/AgentChat";
 import AuthForm from "./components/AuthForm";
 import PasswordReset from "./components/PasswordReset";
@@ -13,6 +13,12 @@ import {
   noRemindersMessage,
 } from "./lib/feedback";
 import type { TrustPageId } from "./lib/trust";
+import {
+  clearSnapshot,
+  loadSnapshot,
+  offlineBanner,
+  saveSnapshot,
+} from "./lib/pwa";
 import DocumentCard from "./components/DocumentCard";
 import DocumentForm from "./components/DocumentForm";
 import {
@@ -72,13 +78,33 @@ export default function App() {
     }
   }
 
+  // PWA offline view (Phase D step 3): the last successfully loaded
+  // dashboard is snapshotted to this device (lib/pwa.ts states the
+  // privacy contract); if a load fails before anything live has been
+  // shown, the snapshot stands in — clearly labelled with its age.
+  const [offlineSavedAt, setOfflineSavedAt] = useState<string | null>(null);
+  const liveLoaded = useRef(false);
+
   const refresh = useCallback(async () => {
     try {
       const [dash, rems] = await Promise.all([api.dashboard(), api.reminders()]);
       setDashboard(dash);
       setReminders(rems);
       setError(null);
+      setOfflineSavedAt(null);
+      liveLoaded.current = true;
+      saveSnapshot(window.localStorage, dash, rems);
     } catch (err) {
+      if (!liveLoaded.current) {
+        const snap = loadSnapshot(window.localStorage);
+        if (snap) {
+          setDashboard(snap.dashboard);
+          setReminders(snap.reminders);
+          setOfflineSavedAt(snap.savedAt);
+          setError(null);
+          return;
+        }
+      }
       setError(friendlyError(err, "load"));
     }
   }, []);
@@ -108,6 +134,10 @@ export default function App() {
       // student is signed out on this device either way.
       setError(friendlyError(err, "logout"));
     }
+    // Logging out erases the offline snapshot from this device.
+    clearSnapshot(window.localStorage);
+    liveLoaded.current = false;
+    setOfflineSavedAt(null);
     setUser(null);
     setDashboard(null);
   }
@@ -242,6 +272,12 @@ export default function App() {
           </button>
         </div>
       </header>
+
+      {offlineSavedAt && (
+        <p className="privacy-note" role="status">
+          {offlineBanner(offlineSavedAt)}
+        </p>
+      )}
 
       {error && (
         <p className="error" role="alert">

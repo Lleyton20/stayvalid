@@ -283,8 +283,16 @@ Features:
    7 source-level tests in `frontend/src/mobile.test.ts`. Remaining
    before "done": a real-device pass (stylesheet-level proof only;
    jsdom has no layout engine) and browser E2E (step 5).
-3. **PWA** — installable, offline view of your dates, push-notification
-   groundwork (web push where supported).
+3. **PWA** — ◐ implemented 2026-12-21: installable (web app
+   manifest, standalone display, generated icons incl. maskable),
+   offline view of your dates (hand-written service worker caches
+   the app shell only and never caches API requests; the app keeps
+   a labelled offline snapshot of the dashboard on the student's own
+   device, erased on logout), and push-notification groundwork (the
+   worker can display a pushed notification; no push server or
+   subscription exists yet). Remaining before "done": a
+   real-browser install/offline pass (no browser test rig yet —
+   that is step 5) and an actual web-push server.
 4. **Accessibility** — ◐ implemented 2026-12-19: skip-to-content link on
    every top-level view, global `:focus-visible` outlines, 44px minimum
    touch targets (buttons, starter chips, checkboxes), `role="status"`
