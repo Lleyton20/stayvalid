@@ -323,7 +323,7 @@ engine (skip link in all four views, focus outline, 44px targets,
 reduced motion). Honest limit, stated in the README too: jsdom
 cannot compute colour contrast, so axe's contrast rule is disabled
 in the suite and contrast is a manual-review item; browser-level
-E2E tests are still Phase D step 5.
+E2E tests are Phase D step 5 (next section).
 
 **"Does it actually work on a phone?"**
 Phase D step 2, shipped 2026-12-21. The dashboard was desktop-first
@@ -340,8 +340,8 @@ cards) instead of forcing horizontal scrolling. Proof is
 stylesheet-level: `src/mobile.test.ts` pins each guarantee the way
 the a11y suite pins skip links and touch targets, because jsdom
 has no layout engine. Honest limit: no real-device pass has been
-done — this is not a device-lab claim, and browser E2E (Phase D
-step 5) is still open.
+done — this is not a device-lab claim; browser E2E is Phase D
+step 5 (below).
 
 **"Can a student install it and see their dates offline?"**
 Phase D step 3, shipped 2026-12-21. The manifest
@@ -366,7 +366,37 @@ behaviour against an in-memory Storage; manifest/service-worker
 guarantees at source level, the jsdom seam again) plus the
 production build emitting manifest/sw.js/icons into `dist/`.
 Honest limit: no real-browser install or offline pass has been run
-yet — that is Phase D step 5 territory.
+yet — the install/offline browser pass is still outstanding.
+
+**"Is the whole journey tested in a real browser?"**
+Phase D step 5, shipped 2026-12-22. Unit tests prove pieces; this
+proves the wired-together app. `frontend/playwright.config.ts`
+boots the real backend (throwaway `e2e.db`, so sign-ups never touch
+a real database) and the Vite dev server with its `/api` proxy,
+then `e2e/student-journey.spec.ts` drives Chromium through four
+flows: (1) sign up, see the onboarding panel, track a passport date,
+and see the card with its day count; (2) ask the agent the "What
+dates am I tracking?" starter and require the reply to name the
+date just added, then download the calendar export and check the
+`.ics` really contains a VCALENDAR with that date's event;
+(3) sign in with the demo account, paste a passport number into
+the chat, and require the refusal label to appear and the number
+itself to appear nowhere in the log; (4) the demo account lands on
+a populated dashboard. Every test signs up with its own throwaway
+address, so the suite is order-independent. Selectors are
+role/label-based (the same accessible names the a11y suite
+protects), and Vitest now explicitly excludes `e2e/**` so the two
+runners never collect each other's files. CI gained an `e2e` job
+that installs Chromium and runs the suite on every push. Honest
+limit: the daily-build sandbox cannot download the Chromium
+binary (the Playwright CDN is blocked there and the apt mirror for
+system libraries is unreachable), so in that environment the proof
+is test collection (`playwright test --list`: 4 tests) plus the
+identical journey exercised live with curl against the real
+backend through the real Vite proxy — register, document create,
+agent reply naming the date, iCal contents, and the guardrail
+refusal all verified. The browser run itself is CI's job until the
+sandbox can fetch a browser.
 
 **"What happens when something is empty or goes wrong?"**
 Phase D step 6, shipped 2026-12-20. Before this pass, several

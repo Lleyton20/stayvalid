@@ -296,7 +296,8 @@ to matter and plain-language guidance on where renewal actually happens.
   push server or subscription exists yet. Honest note: install and
   offline behaviour are proven by the production build output plus
   unit/source-level tests — no real-browser install pass has been
-  done yet (that arrives with the Phase D step 5 browser tests).
+  done yet (the Phase D step 5 browser suite covers the journey in
+  CI; an install/offline browser pass is still outstanding).
 - **Empty & error states** (Phase D step 6) — every empty surface
   now says what to do next: no dates tracked points at the add
   button, and no reminders explains they are created automatically
@@ -310,6 +311,22 @@ to matter and plain-language guidance on where renewal actually happens.
   step (pure logic in `lib/feedback.ts`: plain backend messages
   pass through, technical text like a fetch TypeError is replaced),
   never raw error text. The error banner can be dismissed.
+- **End-to-end browser tests** (Phase D step 5) — a Playwright
+  suite (`frontend/e2e/student-journey.spec.ts`) boots the real
+  stack — the FastAPI backend on a throwaway database plus the
+  Vite dev server proxying to it — and drives Chromium through the
+  student journey: sign up → track a date → see its urgency → ask
+  the agent a starter question and get an answer naming the real
+  date → download the calendar export and check the `.ics` contents
+  → paste a document number and watch the agent refuse it without
+  echoing it. A fourth test signs in with the demo account. Nothing
+  is mocked. Run it with `npm run test:e2e` (first time:
+  `npx playwright install chromium`); CI runs it on every push.
+  Honest note: the build sandbox used for daily development cannot
+  download the Chromium binary (its CDN is blocked there), so in
+  that environment the suite is verified by test collection plus
+  the same journey exercised live against the real servers through
+  the Vite proxy — the browser run itself happens in CI.
 - **Trust pages** (Phase C step 4) — the Privacy Policy, Terms of
   Use, and DSO Disclaimer are first-class pages in the app, linked
   from the sign-in screen (before you create an account, where the
@@ -562,8 +579,10 @@ cookies + HSTS.
   production the console mailer refuses rather than print a link to
   logs.
 - Accessibility: the axe-core suite runs in jsdom, so colour contrast
-  is not automatically verified (manual review only), and there are
-  no browser-level E2E tests yet (ROADMAP Phase D step 5).
+  is not automatically verified (manual review only). Browser-level
+  E2E tests exist (Phase D step 5) and run in CI, but they have not
+  yet had a run in the daily-build sandbox, whose network blocks
+  the Chromium download — see the feature note above.
 - Guidance content is US F-1 focused; other visa types/countries would need
   their own reviewed content.
 - Rate limiting is per-process; multi-instance deployment moves it to
@@ -582,6 +601,7 @@ cookies + HSTS.
 cd backend && python -m pytest -q   # 142 tests (incl. the 56-case agent eval set): auth, password reset (no-enumeration requests, hash-only single-use expiring tokens, supersede-on-new-request, session revocation on reset), CRUD, status edges, reminders, email delivery + worker failure handling, scheduler timezones + restart idempotency, reminder queue dedupe/claim/ack/recovery, reminder preferences (channel, quiet hours, snooze, acknowledge), WhatsApp notifier payloads/validation/retries, deployment packaging (Docker/Compose/Postgres wiring), backup/restore drill (round-trip, tamper refusal, non-empty-target refusal), account export/deletion (own-data-only, no credential material, password-gated delete), iCal, privacy, security regressions, agent tools + chat guardrails
 cd frontend && npm test             # 70 tests: PWA guarantees (offline snapshot round-trip/validation/credential-free storage, logout erasure, manifest installability with real PNG icons, service worker never caches API requests and falls back to the shell offline) + mobile-first guarantees (16px controls so iOS never auto-zooms, safe-area padding, 2-column status grid, full-width action buttons, no horizontal scrolling) + empty/error-state feedback (plain backend messages pass through, technical errors replaced with a next step, empty states that name the next action) + chat panel logic (starter questions, send guard, guardrail labels, message handling) + trust-page content (privacy/terms/disclaimer pages present, dates-not-documents promise, DSO boundary on every page, no perfect-security or guaranteed-delivery claims) + onboarding logic (three starter dates in order, where-to-find guidance that never asks for a number, progress/completion from tracked types only) + password-reset link parsing (fragment token extraction, junk rejection) + accessibility (axe-core over eight rendered components with zero violations, skip-link/focus/touch-target/reduced-motion guarantees)
 cd frontend && npm run build        # typecheck + production build
+cd frontend && npm run test:e2e     # 4 Playwright tests: the full student journey in a real browser (sign-up → add date → urgency → agent answer → .ics export), the document-number refusal, and the demo account — against the real backend, nothing mocked
 ```
 
 CI (GitHub Actions) runs all of these — including the agent eval set — on every push, plus `pip-audit` and

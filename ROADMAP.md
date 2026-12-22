@@ -305,8 +305,16 @@ Features:
    rule is disabled in the suite and contrast stays a manual-review
    item), and a real-browser screen-reader pass has not been done.
    (JD evidence: frontend quality bar.)
-5. **E2E tests** — Playwright flows a student actually takes: sign up →
-   add dates → see urgency → ask agent → export calendar. In CI.
+5. **E2E tests** — ◐ implemented 2026-12-22: Playwright suite
+   (`frontend/e2e/student-journey.spec.ts`, 4 tests) boots the real
+   backend (throwaway DB) + Vite dev server and drives Chromium
+   through sign up → add dates → see urgency → ask agent → export
+   calendar, plus the document-number refusal and the demo account;
+   wired into CI as its own job. Remaining before "done": a green
+   browser run in CI (the daily-build sandbox cannot download the
+   Chromium binary — its CDN is blocked there — so locally the
+   suite is verified by test collection plus the identical journey
+   exercised live against the real servers through the Vite proxy).
 6. **Empty/error states** — ✅ implemented 2026-12-20: empty states
    name the next action (no dates → the add button; no reminders →
    automatic creation / earlier offsets, depending on whether dates
