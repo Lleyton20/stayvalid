@@ -235,7 +235,17 @@ Features:
    401 with the account untouched; correct password → 204 and the
    session is dead). Remaining before "done": dashboard buttons
    (Phase D polish).
-6. **Production hardening** — ◐ password reset implemented
+6. **Production hardening** — ✅ MFA implemented 2026-12-22:
+   TOTP (RFC 6238) from the standard library, pinned to the RFC
+   Appendix B vectors; enrolment is setup → confirm-with-a-code
+   (the confirming code is spent), login for an MFA account
+   returns only a 5-minute single-purpose challenge token
+   (rejected as an access token) exchanged at `/auth/mfa/verify`,
+   codes are single-use via a spent-step marker, verify/disable
+   are rate-limited per account, disabling requires a fresh code,
+   and the sign-in screen carries the code step. Remaining before
+   "done": dashboard enrolment controls (enrolment is API-level),
+   recovery codes, and WebAuthn. Password reset implemented
    2026-12-20: `POST /auth/password-reset/request` answers identically
    for registered and unregistered emails (timing equalized,
    rate-limited per IP and per email); the token is hash-only,
@@ -246,7 +256,7 @@ Features:
    prints the link locally for development/demo and refuses in
    production. Verified live against a real server process (request →
    link → confirm → old password 401 / new password 200 / token reuse
-   400). MFA remains. Session revocation, auth rate limiting, and
+   400). Session revocation, auth rate limiting, and
    dependency scanning in CI shipped early in the 2026-12-14
    audit/hardening pass (see SECURITY.md). Agent-endpoint rate limits
    land with Phase A.

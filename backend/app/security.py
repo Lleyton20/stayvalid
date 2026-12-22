@@ -76,6 +76,41 @@ def decode_access_token(token: str) -> dict | None:
     return payload
 
 
+MFA_CHALLENGE_TTL_MINUTES = 5
+
+
+def create_mfa_challenge_token(user_id: int, token_version: int) -> str:
+    """A short-lived, single-purpose token proving the password step
+    of an MFA login passed. It is NOT an access token: decode_access_
+    token rejects typ != "access", so a challenge can never be used
+    against the API — it can only be exchanged, once, at
+    /auth/mfa/verify together with a fresh TOTP code."""
+    now = datetime.now(timezone.utc)
+    payload = {
+        "sub": str(user_id),
+        "typ": "mfa_challenge",
+        "tv": token_version,
+        "jti": uuid.uuid4().hex,
+        "iat": now,
+        "exp": now + timedelta(minutes=MFA_CHALLENGE_TTL_MINUTES),
+    }
+    return jwt.encode(payload, settings.secret_key, algorithm=settings.algorithm)
+
+
+def decode_mfa_challenge_token(token: str) -> dict | None:
+    """Return verified challenge claims, or None for anything else —
+    including a genuine access token (typ confusion is refused)."""
+    try:
+        payload = jwt.decode(
+            token, settings.secret_key, algorithms=[settings.algorithm]
+        )
+    except jwt.PyJWTError:
+        return None
+    if payload.get("typ") != "mfa_challenge":
+        return None
+    return payload
+
+
 def new_refresh_token() -> str:
     return secrets.token_urlsafe(48)
 

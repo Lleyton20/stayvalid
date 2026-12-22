@@ -14,6 +14,7 @@ export interface User {
   email: string;
   display_name: string;
   reminder_offsets: number[];
+  mfa_enabled?: boolean;
 }
 
 export interface TrackedDocument {
@@ -160,6 +161,18 @@ interface TokenResponse {
   user: User;
 }
 
+/**
+ * Login either completes, or — when the account has authenticator
+ * MFA on — returns only a single-purpose challenge. No session
+ * exists until mfaVerify exchanges challenge + code for one.
+ */
+export interface LoginResponse {
+  access_token: string | null;
+  user: User | null;
+  mfa_required: boolean;
+  challenge_token: string | null;
+}
+
 export const api = {
   register: (email: string, password: string, displayName: string) =>
     request<TokenResponse>("/auth/register", {
@@ -167,9 +180,15 @@ export const api = {
       body: JSON.stringify({ email, password, display_name: displayName }),
     }),
   login: (email: string, password: string) =>
-    request<TokenResponse>("/auth/login", {
+    request<LoginResponse>("/auth/login", {
       method: "POST",
       body: JSON.stringify({ email, password }),
+    }),
+  /** Second step of an MFA login: challenge + 6-digit code. */
+  mfaVerify: (challengeToken: string, code: string) =>
+    request<TokenResponse>("/auth/mfa/verify", {
+      method: "POST",
+      body: JSON.stringify({ challenge_token: challengeToken, code }),
     }),
   demo: () => request<TokenResponse>("/auth/demo", { method: "POST" }),
   /**

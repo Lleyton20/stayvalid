@@ -244,8 +244,35 @@ to matter and plain-language guidance on where renewal actually happens.
   Honest note: with the default console mailer the link is printed
   locally (development/demo); a live reset email needs SMTP
   configured, and the console mailer refuses in production rather
-  than print a link to logs. MFA is the remaining Phase C hardening
-  item.
+  than print a link to logs.
+- **Authenticator MFA (TOTP)** (Phase C step 6, completed) —
+  students can add a second factor from any authenticator app.
+  TOTP (RFC 6238) is implemented from the Python standard library
+  and pinned to the RFC Appendix B test vectors. Enrolment is a
+  proof, not a toggle: `POST /auth/mfa/setup` issues a secret and
+  MFA activates only when `/auth/mfa/confirm` receives a valid
+  code — and that code is then spent. Login for an MFA account
+  returns no session, only a 5-minute single-purpose challenge
+  token (rejected everywhere as an access token), exchanged at
+  `POST /auth/mfa/verify` for the session; codes are single-use
+  (the spent time step is recorded), verify attempts are
+  rate-limited per account, and disabling MFA requires a fresh
+  code. The sign-in screen has the code step built in. Verified
+  end to end (2026-12-22):
+
+  ```text
+  setup → otpauth://totp/StayValid:… ; confirm with a valid code → 204
+  /auth/me → mfa_enabled: true
+  login → mfa_required: true, access_token: null
+  verify with the spent confirming code → 401 (replay refused)
+  verify with a fresh code → 200, session issued
+  ```
+
+  Honest note: enrolment is API-level today — the dashboard
+  settings control lands with later polish; the login code step
+  is in the UI. TOTP is real-time phishable (WebAuthn is
+  stronger), secrets are not encrypted at rest, and there are no
+  recovery codes yet.
 - **Guided onboarding** (Phase D step 1) — a new student sees a
   "Start with your three most important dates" panel until passport
   expiry, I-20 program end, and travel signature are all tracked.
@@ -511,6 +538,10 @@ cookies + HSTS.
 | POST | `/auth/demo` | – | Demo account with refreshed sample dates |
 | POST | `/auth/password-reset/request` | – | Ask for a reset link (identical response whether or not the email is registered) |
 | POST | `/auth/password-reset/confirm` | – | Spend a reset token once; sets the new password and revokes every session |
+| POST | `/auth/mfa/setup` | ✓ | Start TOTP enrolment (issues a secret; MFA stays off until confirmed) |
+| POST | `/auth/mfa/confirm` | ✓ | Confirm enrolment with a valid code (the code is spent) |
+| POST | `/auth/mfa/verify` | – | Exchange a login challenge + fresh code for a session |
+| POST | `/auth/mfa/disable` | ✓ | Disable MFA (requires a fresh code) |
 | GET | `/auth/me` | ✓ | Current user + reminder offsets |
 | GET | `/dashboard` | ✓ | Status summary + urgency-sorted documents |
 | GET/POST | `/documents` | ✓ | List / create tracked dates |
@@ -572,7 +603,9 @@ cookies + HSTS.
   and the channel cannot be selected until the opt-in flow and
   Meta's account/template approvals are done — see
   `docs/WHATSAPP.md`.
-- No MFA yet (ROADMAP Phase C). Password reset is built end to end,
+- MFA is TOTP-only: no WebAuthn, no recovery codes, and TOTP
+  secrets are not encrypted at rest. Enrolment is API-level (the
+  login code step is in the UI). Password reset is built end to end,
   but with the console mailer (the local/demo default) the link is
   printed locally rather than emailed; a live reset email needs the
   SMTP settings configured (`STAYVALID_NOTIFIER=email`), and in
@@ -598,7 +631,7 @@ cookies + HSTS.
 ## Tests
 
 ```bash
-cd backend && python -m pytest -q   # 142 tests (incl. the 56-case agent eval set): auth, password reset (no-enumeration requests, hash-only single-use expiring tokens, supersede-on-new-request, session revocation on reset), CRUD, status edges, reminders, email delivery + worker failure handling, scheduler timezones + restart idempotency, reminder queue dedupe/claim/ack/recovery, reminder preferences (channel, quiet hours, snooze, acknowledge), WhatsApp notifier payloads/validation/retries, deployment packaging (Docker/Compose/Postgres wiring), backup/restore drill (round-trip, tamper refusal, non-empty-target refusal), account export/deletion (own-data-only, no credential material, password-gated delete), iCal, privacy, security regressions, agent tools + chat guardrails
+cd backend && python -m pytest -q   # 152 tests (incl. the 56-case agent eval set): auth, TOTP MFA (RFC 6238 vectors, enrolment-by-confirmation, challenged login, spent-code replay refusal, disable with a fresh code), password reset (no-enumeration requests, hash-only single-use expiring tokens, supersede-on-new-request, session revocation on reset), CRUD, status edges, reminders, email delivery + worker failure handling, scheduler timezones + restart idempotency, reminder queue dedupe/claim/ack/recovery, reminder preferences (channel, quiet hours, snooze, acknowledge), WhatsApp notifier payloads/validation/retries, deployment packaging (Docker/Compose/Postgres wiring), backup/restore drill (round-trip, tamper refusal, non-empty-target refusal), account export/deletion (own-data-only, no credential material, password-gated delete), iCal, privacy, security regressions, agent tools + chat guardrails
 cd frontend && npm test             # 70 tests: PWA guarantees (offline snapshot round-trip/validation/credential-free storage, logout erasure, manifest installability with real PNG icons, service worker never caches API requests and falls back to the shell offline) + mobile-first guarantees (16px controls so iOS never auto-zooms, safe-area padding, 2-column status grid, full-width action buttons, no horizontal scrolling) + empty/error-state feedback (plain backend messages pass through, technical errors replaced with a next step, empty states that name the next action) + chat panel logic (starter questions, send guard, guardrail labels, message handling) + trust-page content (privacy/terms/disclaimer pages present, dates-not-documents promise, DSO boundary on every page, no perfect-security or guaranteed-delivery claims) + onboarding logic (three starter dates in order, where-to-find guidance that never asks for a number, progress/completion from tracked types only) + password-reset link parsing (fragment token extraction, junk rejection) + accessibility (axe-core over eight rendered components with zero violations, skip-link/focus/touch-target/reduced-motion guarantees)
 cd frontend && npm run build        # typecheck + production build
 cd frontend && npm run test:e2e     # 4 Playwright tests: the full student journey in a real browser (sign-up → add date → urgency → agent answer → .ics export), the document-number refusal, and the demo account — against the real backend, nothing mocked

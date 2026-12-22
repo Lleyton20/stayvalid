@@ -91,3 +91,21 @@ def _apply_lightweight_migrations() -> None:
             conn.execute(
                 text("ALTER TABLE users ADD COLUMN quiet_end VARCHAR(5)")
             )
+    if "totp_secret" not in columns:
+        with engine.begin() as conn:
+            conn.execute(
+                text("ALTER TABLE users ADD COLUMN totp_secret VARCHAR(64)")
+            )
+    if "totp_enabled" not in columns:
+        with engine.begin() as conn:
+            conn.execute(
+                text(
+                    "ALTER TABLE users ADD COLUMN totp_enabled "
+                    "INTEGER NOT NULL DEFAULT 0"
+                )
+            )
+    if "totp_last_step" not in columns:
+        with engine.begin() as conn:
+            conn.execute(
+                text("ALTER TABLE users ADD COLUMN totp_last_step INTEGER")
+            )

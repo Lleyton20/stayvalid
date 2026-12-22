@@ -20,13 +20,25 @@ from ..models import User
 from ..ratelimit import client_ip, limiter
 from ..schemas import (
     LoginIn,
+    LoginOut,
+    MfaCodeIn,
+    MfaSetupOut,
+    MfaVerifyIn,
     PasswordResetConfirmIn,
     PasswordResetRequestIn,
     RegisterIn,
     TokenOut,
     UserOut,
 )
-from ..security import create_access_token, hash_password, verify_dummy, verify_password
+from ..security import (
+    create_access_token,
+    create_mfa_challenge_token,
+    decode_mfa_challenge_token,
+    hash_password,
+    verify_dummy,
+    verify_password,
+)
+from ..services.totp import new_totp_secret, provisioning_uri, verify_totp
 from ..services.demo import ensure_demo_user
 from ..services.password_reset import (
     confirm_password_reset,
@@ -55,6 +67,7 @@ def _user_out(user: User) -> UserOut:
         reminder_channel=user.reminder_channel or "email",
         quiet_start=user.quiet_start,
         quiet_end=user.quiet_end,
+        mfa_enabled=bool(user.totp_enabled),
     )
 
 
@@ -117,13 +130,13 @@ def register(
     return _session_out(db, response, user)
 
 
-@router.post("/login", response_model=TokenOut)
+@router.post("/login", response_model=LoginOut)
 def login(
     payload: LoginIn,
     request: Request,
     response: Response,
     db: Session = Depends(get_db),
-) -> TokenOut:
+) -> LoginOut:
     ip = client_ip(request)
     limiter.check(f"login-ip:{ip}", limit=30, window_seconds=300)
     limiter.check(
@@ -139,7 +152,144 @@ def login(
         raise HTTPException(
             status.HTTP_401_UNAUTHORIZED, "Invalid email or password."
         )
+    if user.totp_enabled and user.totp_secret:
+        # Password proved; no session exists yet. The challenge is
+        # single-purpose and short-lived, and is not an access token.
+        response.headers["Cache-Control"] = "no-store"
+        return LoginOut(
+            mfa_required=True,
+            challenge_token=create_mfa_challenge_token(user.id, user.token_version),
+        )
+    session = _session_out(db, response, user)
+    return LoginOut(
+        access_token=session.access_token, token_type="bearer", user=session.user
+    )
+
+
+@router.post("/mfa/setup", response_model=MfaSetupOut)
+def mfa_setup(
+    user: User = Depends(current_user), db: Session = Depends(get_db)
+) -> MfaSetupOut:
+    """Start enrolment: issue a secret. MFA does NOT activate here —
+    it activates only when /mfa/confirm receives a valid code, so a
+    stolen session alone cannot silently enrol a second factor the
+    account owner doesn't hold."""
+    if user.totp_enabled:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "Authenticator MFA is already enabled. Disable it first to re-enrol.",
+        )
+    secret = new_totp_secret()
+    user.totp_secret = secret
+    user.totp_last_step = None
+    db.commit()
+    return MfaSetupOut(
+        secret=secret, otpauth_uri=provisioning_uri(secret, user.email)
+    )
+
+
+@router.post("/mfa/confirm", status_code=204)
+def mfa_confirm(
+    payload: MfaCodeIn,
+    request: Request,
+    response: Response,
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+) -> None:
+    limiter.check(f"mfa-confirm:{user.id}", limit=10, window_seconds=300)
+    if user.totp_enabled:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "Authenticator MFA is already enabled."
+        )
+    if not user.totp_secret:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            "Start MFA setup first, then confirm with a code.",
+        )
+    step = verify_totp(
+        user.totp_secret, payload.code, last_used_step=user.totp_last_step
+    )
+    if step is None:
+        raise HTTPException(
+            status.HTTP_401_UNAUTHORIZED,
+            "That code did not match. Check your authenticator app and try again.",
+        )
+    # The confirming code is spent: it can never log anyone in.
+    user.totp_last_step = step
+    user.totp_enabled = 1
+    db.commit()
+    response.headers["Cache-Control"] = "no-store"
+
+
+@router.post("/mfa/verify", response_model=TokenOut)
+def mfa_verify(
+    payload: MfaVerifyIn,
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+) -> TokenOut:
+    """Exchange a login challenge + fresh TOTP code for a session.
+    Every failure is the same generic 401; verify attempts are
+    rate-limited per account."""
+    claims = decode_mfa_challenge_token(payload.challenge_token)
+    if claims is None:
+        raise HTTPException(
+            status.HTTP_401_UNAUTHORIZED,
+            "That sign-in attempt has expired. Log in again.",
+        )
+    user = db.get(User, int(claims["sub"]))
+    if (
+        user is None
+        or not user.totp_enabled
+        or not user.totp_secret
+        or claims.get("tv") != user.token_version
+    ):
+        raise HTTPException(
+            status.HTTP_401_UNAUTHORIZED,
+            "That sign-in attempt has expired. Log in again.",
+        )
+    limiter.check(f"mfa-verify:{user.id}", limit=10, window_seconds=300)
+    step = verify_totp(
+        user.totp_secret, payload.code, last_used_step=user.totp_last_step
+    )
+    if step is None:
+        raise HTTPException(
+            status.HTTP_401_UNAUTHORIZED,
+            "That code did not match. Check your authenticator app and try again.",
+        )
+    user.totp_last_step = step
+    db.commit()
     return _session_out(db, response, user)
+
+
+@router.post("/mfa/disable", status_code=204)
+def mfa_disable(
+    payload: MfaCodeIn,
+    request: Request,
+    response: Response,
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+) -> None:
+    """Disabling requires a fresh code, so a hijacked session alone
+    cannot strip the second factor from the account."""
+    limiter.check(f"mfa-disable:{user.id}", limit=10, window_seconds=300)
+    if not user.totp_enabled or not user.totp_secret:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST, "Authenticator MFA is not enabled."
+        )
+    step = verify_totp(
+        user.totp_secret, payload.code, last_used_step=user.totp_last_step
+    )
+    if step is None:
+        raise HTTPException(
+            status.HTTP_401_UNAUTHORIZED,
+            "That code did not match. Check your authenticator app and try again.",
+        )
+    user.totp_secret = None
+    user.totp_enabled = 0
+    user.totp_last_step = None
+    db.commit()
+    response.headers["Cache-Control"] = "no-store"
 
 
 @router.post("/demo", response_model=TokenOut)

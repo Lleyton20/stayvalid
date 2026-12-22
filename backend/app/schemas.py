@@ -99,12 +99,51 @@ class UserOut(BaseModel):
     reminder_channel: str = "email"
     quiet_start: str | None = None
     quiet_end: str | None = None
+    # Whether TOTP MFA is active. The secret itself is never exposed.
+    mfa_enabled: bool = False
 
 
 class TokenOut(BaseModel):
     access_token: str
     token_type: str = "bearer"
     user: UserOut
+
+
+class MfaCodeIn(StrictModel):
+    """A 6-digit authenticator code. Anything else is a 422 before it
+    reaches the verifier."""
+
+    code: str = Field(min_length=6, max_length=6)
+
+    @field_validator("code")
+    @classmethod
+    def _digits_only(cls, value: str) -> str:
+        if not value.isdigit():
+            raise ValueError("Enter the 6-digit code from your authenticator app.")
+        return value
+
+
+class MfaVerifyIn(MfaCodeIn):
+    """Exchange a login challenge + a fresh code for a real session."""
+
+    challenge_token: str = Field(min_length=1, max_length=4096)
+
+
+class MfaSetupOut(BaseModel):
+    secret: str
+    otpauth_uri: str
+
+
+class LoginOut(BaseModel):
+    """Login either completes (access token + user) or, when MFA is
+    enabled, returns only a single-purpose challenge to exchange at
+    /auth/mfa/verify — no session exists until the code checks out."""
+
+    access_token: str | None = None
+    token_type: str = "bearer"
+    user: UserOut | None = None
+    mfa_required: bool = False
+    challenge_token: str | None = None
 
 
 class DocumentIn(StrictModel):

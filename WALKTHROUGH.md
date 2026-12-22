@@ -206,7 +206,18 @@ unregistered emails, only a hash of the single-use, expiring token is
 stored, the token travels in the emailed link's URL fragment (never
 sent to a server), and a successful reset revokes every session —
 exactly the moment a possibly-compromised account must sign out
-everywhere.
+everywhere. MFA (the last Phase C step 6 item) is TOTP from the
+standard library, pinned to the RFC 6238 Appendix B vectors:
+enrolment is setup → confirm-with-a-code (a wrong code never
+activates it, and the confirming code is spent), login for an MFA
+account returns no session — only a 5-minute challenge token whose
+`typ` claim makes the API reject it as an access token — and
+`/auth/mfa/verify` exchanges challenge + a fresh code for the
+session. Codes are single-use because the matched time step is
+stored (`totp_last_step`) and only strictly newer steps verify, so
+replaying a code inside its drift window fails; disabling MFA
+requires a fresh code too, so a hijacked session cannot strip the
+second factor.
 
 **"Where are the security boundaries?"**
 Four layers, each tested: the schema has no identifier columns; the API
@@ -215,7 +226,8 @@ free text rejects document-number-shaped input and control characters;
 logs never contain recipient emails or reminder bodies. Authorization is
 owner-scoped everywhere and other users' resources return 404. The threat
 model and honest limitations are in SECURITY.md — including what isn't
-done yet (MFA, deployment hardening).
+done yet (deployment hardening; MFA is TOTP-only, with no WebAuthn
+or recovery codes).
 
 **"How is the codebase organized so it stays easy to build on?"**
 Routers do HTTP only, services hold business logic (pure functions where
@@ -439,7 +451,9 @@ DSO disclaimer). Each is listed in the README limitations.
 
 ## Numbers you can safely cite
 
-- 142 backend tests passing (including the 56-case agent eval set) (auth + session rotation/reuse detection,
+- 152 backend tests passing (including the 56-case agent eval set) (auth + session rotation/reuse detection,
+  TOTP MFA (RFC 6238 vectors, enrolment-by-confirmation, challenged
+  login, spent-code replay refusal, disable with a fresh code),
   password reset (identical responses for known/unknown emails,
   hash-only single-use expiring tokens, supersede-on-new-request,
   every session revoked on reset),

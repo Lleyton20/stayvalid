@@ -77,6 +77,16 @@ class User(Base):
     # (logout-everywhere, future password change). Access JWTs carry
     # the version they were minted with; deps.py rejects stale ones.
     token_version: Mapped[int] = mapped_column(Integer, default=0)
+    # TOTP MFA (Phase C step 6 remainder): the shared secret is stored
+    # only between setup and disable; `totp_enabled` flips on only when
+    # the student proves possession by confirming a valid code, and
+    # `totp_last_step` records the newest spent time step so a code can
+    # never be replayed inside its drift window. The secret is
+    # credential material: it is never returned by /auth/me and never
+    # included in the account export.
+    totp_secret: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    totp_enabled: Mapped[int] = mapped_column(Integer, default=0)
+    totp_last_step: Mapped[int | None] = mapped_column(Integer, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow
     )

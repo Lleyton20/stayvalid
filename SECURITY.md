@@ -33,6 +33,13 @@ ship before public disclosure.
   default), superseded by a newer request, and carried in the emailed
   link's URL fragment so they never reach server logs; a successful
   reset revokes every session.
+- **MFA**: optional TOTP (RFC 6238, standard library only, pinned to
+  the RFC test vectors). Enrolment activates only on confirmation
+  with a valid code, and that code is spent; login returns a
+  5-minute single-purpose challenge (never usable as an access
+  token) exchanged with a fresh code; codes are single-use via a
+  spent-step marker; verify/disable attempts are rate-limited per
+  account, and disabling requires a fresh code.
 - **Rate limiting**: login/register/demo/refresh throttled per IP (and
   per account for login) with `429 + Retry-After`.
 - **Authorization**: every resource scoped by owner; other users'
@@ -69,7 +76,7 @@ layer (ROADMAP Phase A).
 
 | Abuse case | Mitigation now | Planned |
 |---|---|---|
-| Credential stuffing | Argon2, rate limits, common-password denylist | Breached-password check, optional MFA (Phase C+) |
+| Credential stuffing | Argon2, rate limits, common-password denylist, optional TOTP MFA | Breached-password check |
 | User enumeration | Timing-equalized login, generic errors | — (register 409 accepted tradeoff) |
 | IDOR / cross-user access | Owner scoping + 404, tested | — |
 | Session theft (XSS) | Access token in memory, 30-min life; refresh httpOnly; CSP | — |
@@ -103,7 +110,10 @@ layer (ROADMAP Phase A).
   newer request, and a successful reset revokes every session.
 - Rate limiting is per-process; multi-instance deployments need the
   Redis move described in ARCHITECTURE.md.
-- No MFA yet; email verification not yet required at registration.
+- MFA is TOTP-only (RFC 6238, enrolment by confirmation, single-use
+  codes, challenged login): no WebAuthn, no recovery codes, and
+  TOTP secrets are not encrypted at rest. Email verification is not
+  yet required at registration.
 - Demo account is a shared, mutable account — development/demo only,
   disabled by default in production.
 - Backups, HTTPS, and deployment hardening land with ROADMAP Phase C;
