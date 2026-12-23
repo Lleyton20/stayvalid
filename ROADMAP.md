@@ -233,8 +233,11 @@ Features:
    document, reminder, and refresh token; verified live (export of
    the demo account: 6 documents / 36 reminders; wrong password →
    401 with the account untouched; correct password → 204 and the
-   session is dead). Remaining before "done": dashboard buttons
-   (Phase D polish).
+   session is dead). Dashboard buttons shipped 2026-12-23: the
+   "Your data" panel downloads the export in one click and makes
+   deletion a two-step, password-confirmed action; a successful
+   delete clears the device (token + offline snapshot). Step 5 is
+   complete.
 6. **Production hardening** — ✅ MFA implemented 2026-12-22:
    TOTP (RFC 6238) from the standard library, pinned to the RFC
    Appendix B vectors; enrolment is setup → confirm-with-a-code

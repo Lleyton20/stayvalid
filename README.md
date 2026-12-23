@@ -220,8 +220,16 @@ to matter and plain-language guidance on where renewal actually happens.
   DELETE /account {"password": "correct"} → 204; /auth/me after → 401
   ```
 
-  Honest note: export and deletion are API-level today — dashboard
-  buttons land with the Phase D polish pass.
+  Dashboard controls shipped 2026-12-23: the "Your data" panel
+  downloads the export in one click, and deletion is a two-step
+  action there — open the confirm form, then re-enter the account
+  password — so neither a stray click nor a stolen session can
+  erase an account. A successful delete also clears this device
+  (in-memory token + offline snapshot). Panel rules are pure logic
+  in `lib/account.ts`; re-verified live 2026-12-23 against a real
+  server: export → 200 (1 document, 6 reminders, no credential
+  material), wrong password → 401 with the account untouched,
+  correct password → 204 and the session dead immediately after.
 - **Password reset** (Phase C step 6) — "Forgot password?" on the
   sign-in screen emails a reset link (`POST /auth/password-reset/
   request` → `POST /auth/password-reset/confirm`). The request
@@ -639,7 +647,7 @@ cookies + HSTS.
   deployment (ROADMAP Phase C step 2, which needs a host/account
   decision). Trust pages are built (step 4), backups + a verified
   restore drill exist (step 3) and account export/deletion exists
-  (step 5, API level — no dashboard buttons yet), but backups are
+  (step 5 — dashboard panel shipped 2026-12-23), but backups are
   not yet scheduled on a host, because there is no host yet. See
   SECURITY.md for the full honest list.
 
@@ -647,7 +655,7 @@ cookies + HSTS.
 
 ```bash
 cd backend && python -m pytest -q   # 152 tests (incl. the 56-case agent eval set): auth, TOTP MFA (RFC 6238 vectors, enrolment-by-confirmation, challenged login, spent-code replay refusal, disable with a fresh code), password reset (no-enumeration requests, hash-only single-use expiring tokens, supersede-on-new-request, session revocation on reset), CRUD, status edges, reminders, email delivery + worker failure handling, scheduler timezones + restart idempotency, reminder queue dedupe/claim/ack/recovery, reminder preferences (channel, quiet hours, snooze, acknowledge), WhatsApp notifier payloads/validation/retries, deployment packaging (Docker/Compose/Postgres wiring), backup/restore drill (round-trip, tamper refusal, non-empty-target refusal), account export/deletion (own-data-only, no credential material, password-gated delete), iCal, privacy, security regressions, agent tools + chat guardrails
-cd frontend && npm test             # 82 tests: PWA guarantees (offline snapshot round-trip/validation/credential-free storage, logout erasure, manifest installability with real PNG icons, service worker never caches API requests and falls back to the shell offline) + mobile-first guarantees (16px controls so iOS never auto-zooms, safe-area padding, 2-column status grid, full-width action buttons, no horizontal scrolling) + empty/error-state feedback (plain backend messages pass through, technical errors replaced with a next step, empty states that name the next action) + chat panel logic (starter questions, send guard, guardrail labels, message handling) + trust-page content (privacy/terms/disclaimer pages present, dates-not-documents promise, DSO boundary on every page, no perfect-security or guaranteed-delivery claims) + onboarding logic (three starter dates in order, where-to-find guidance that never asks for a number, progress/completion from tracked types only) + password-reset link parsing (fragment token extraction, junk rejection) + MFA settings logic (code validation, secret grouping for copying by eye, confirm/disable guards) + accessibility (axe-core over ten rendered components with zero violations, skip-link/focus/touch-target/reduced-motion guarantees)
+cd frontend && npm test             # 91 tests: PWA guarantees (offline snapshot round-trip/validation/credential-free storage, logout erasure, manifest installability with real PNG icons, service worker never caches API requests and falls back to the shell offline) + mobile-first guarantees (16px controls so iOS never auto-zooms, safe-area padding, 2-column status grid, full-width action buttons, no horizontal scrolling) + empty/error-state feedback (plain backend messages pass through, technical errors replaced with a next step, empty states that name the next action) + chat panel logic (starter questions, send guard, guardrail labels, message handling) + trust-page content (privacy/terms/disclaimer pages present, dates-not-documents promise, DSO boundary on every page, no perfect-security or guaranteed-delivery claims) + onboarding logic (three starter dates in order, where-to-find guidance that never asks for a number, progress/completion from tracked types only) + password-reset link parsing (fragment token extraction, junk rejection) + MFA settings logic (code validation, secret grouping for copying by eye, confirm/disable guards) + account-data logic (delete only from the confirm state with a password, password never trimmed, export filename matching the backend) + accessibility (axe-core over twelve rendered components with zero violations, skip-link/focus/touch-target/reduced-motion guarantees)
 cd frontend && npm run build        # typecheck + production build
 cd frontend && npm run test:e2e     # 4 Playwright tests: the full student journey in a real browser (sign-up → add date → urgency → agent answer → .ics export), the document-number refusal, and the demo account — against the real backend, nothing mocked
 ```

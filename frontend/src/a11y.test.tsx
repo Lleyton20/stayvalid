@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { cleanup, render } from "@testing-library/react";
+import { cleanup, fireEvent, render } from "@testing-library/react";
 import axe from "axe-core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import AgentChat from "./components/AgentChat";
@@ -9,6 +9,7 @@ import AuthForm from "./components/AuthForm";
 import DocumentCard from "./components/DocumentCard";
 import DocumentForm from "./components/DocumentForm";
 import MfaSettings from "./components/MfaSettings";
+import AccountData from "./components/AccountData";
 import Onboarding from "./components/Onboarding";
 import PasswordReset from "./components/PasswordReset";
 import TrustPage from "./components/TrustPage";
@@ -135,6 +136,19 @@ describe("axe over the real components", () => {
         onUserChange={vi.fn()}
       />,
     );
+    await expectNoAxeViolations(container);
+  });
+
+  it("account data panel (idle state) has no violations", async () => {
+    const { container } = render(<AccountData onDeleted={vi.fn()} />);
+    await expectNoAxeViolations(container);
+  });
+
+  it("account data panel (delete-confirm state) has no violations", async () => {
+    const { container, getByRole } = render(
+      <AccountData onDeleted={vi.fn()} />,
+    );
+    fireEvent.click(getByRole("button", { name: "Delete my account…" }));
     await expectNoAxeViolations(container);
   });
 

@@ -22,8 +22,10 @@ import {
 import DocumentCard from "./components/DocumentCard";
 import DocumentForm from "./components/DocumentForm";
 import MfaSettings from "./components/MfaSettings";
+import AccountData from "./components/AccountData";
 import {
   api,
+  tokenStore,
   type Dashboard,
   type DocumentInput,
   type DocumentType,
@@ -136,6 +138,20 @@ export default function App() {
       setError(friendlyError(err, "logout"));
     }
     // Logging out erases the offline snapshot from this device.
+    clearSnapshot(window.localStorage);
+    liveLoaded.current = false;
+    setOfflineSavedAt(null);
+    setUser(null);
+    setDashboard(null);
+  }
+
+  function handleAccountDeleted() {
+    // The account no longer exists server-side (the delete removed
+    // the user row and every session with it, and cleared the
+    // refresh cookie), so there is nothing to log out from — just
+    // clear this device: the in-memory access token and the offline
+    // snapshot go with the account.
+    tokenStore.clear();
     clearSnapshot(window.localStorage);
     liveLoaded.current = false;
     setOfflineSavedAt(null);
@@ -422,6 +438,8 @@ export default function App() {
       </section>
 
       <MfaSettings user={user} onUserChange={setUser} />
+
+      <AccountData onDeleted={handleAccountDeleted} />
 
       <footer className="app-footer">
         StayValid stores dates, not documents — no passport numbers, SEVIS

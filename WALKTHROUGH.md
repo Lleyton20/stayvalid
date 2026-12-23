@@ -304,8 +304,17 @@ user row is deleted and the schema's cascades remove every document,
 reminder, and refresh token with it. Verified live on the seeded
 demo account: export carried 6 documents and 36 reminders; a
 throwaway account deleted with the correct password returned 204
-and its session was dead immediately after. Honest limit: no
-dashboard buttons yet — those land with the Phase D polish pass.
+and its session was dead immediately after. Dashboard controls
+shipped 2026-12-23: the "Your data" panel (`components/
+AccountData.tsx`, rules in `lib/account.ts`) downloads the export
+in one click, and deletion there is two-step — open the confirm
+form, then re-enter the password — mirroring the backend guard in
+the UI; the password is never trimmed or stored, and a successful
+delete clears the device (access token + offline snapshot) via
+App's `handleAccountDeleted`. Re-verified live 2026-12-23 on a
+fresh account: export 200 with 1 document / 6 reminders and no
+credential material, wrong password 401 with the account alive,
+correct password 204, `/auth/me` 401 after.
 
 **"How does a new student know what to add first?"**
 Phase D step 1, shipped 2026-12-19. Until passport expiry, I-20
@@ -480,7 +489,7 @@ DSO disclaimer). Each is listed in the README limitations.
   cascading to documents/reminders/sessions),
   iCal output/escaping, privacy
   schema/API enforcement, security regressions from the 2026-12-14 audit)
-- 70 frontend tests passing (Vitest: PWA — offline snapshot
+- 91 frontend tests passing (Vitest: PWA — offline snapshot
   round-trip/validation/credential-free storage and logout erasure,
   manifest installability with real PNG icons, service worker that
   never caches API requests; mobile-first guarantees — 16px
@@ -494,9 +503,12 @@ DSO disclaimer). Each is listed in the README limitations.
   starter dates in order, where-to-find guidance that never asks for
   a number, progress/completion from tracked starter types only;
   password-reset link parsing — fragment token extraction with junk
-  rejected; accessibility — axe-core over the eight rendered
-  components with zero violations, skip-link/focus/touch-target/
-  reduced-motion guarantees)
+  rejected; MFA settings — code validation, secret grouping for
+  copying by eye, confirm/disable guards; account data — delete only
+  from the confirm state with a password, the password never trimmed,
+  export filename matching the backend; accessibility — axe-core
+  over the twelve rendered components with zero violations,
+  skip-link/focus/touch-target/reduced-motion guarantees)
 - 7 document types, 4 status levels, 12 configurable reminder offsets
 - Frontend typechecks strict and builds; CI runs backend tests, frontend
   tests + build, and pip-audit/npm-audit dependency scans on every push

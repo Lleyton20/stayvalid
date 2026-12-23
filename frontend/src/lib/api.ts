@@ -277,6 +277,38 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ message }),
     }),
+  /**
+   * Account data export (Phase C step 5): downloads everything
+   * StayValid holds about the student as one JSON file. The backend
+   * builds the payload without any credential material — no password
+   * hash, no session hashes — and there are no document numbers to
+   * export by design.
+   */
+  async exportAccount(): Promise<void> {
+    const token = tokenStore.get();
+    const response = await fetch(`${BASE}/account/export`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!response.ok) throw new Error("Account export failed.");
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "stayvalid-export.json";
+    link.click();
+    URL.revokeObjectURL(url);
+  },
+  /**
+   * Delete the account completely (Phase C step 5). The backend
+   * requires the account password — a stolen access token alone
+   * cannot erase an account — and a successful delete removes the
+   * user row and, by cascade, every date, reminder, and session.
+   */
+  deleteAccount: (password: string) =>
+    request<void>("/account", {
+      method: "DELETE",
+      body: JSON.stringify({ password }),
+    }),
   async downloadIcal(): Promise<void> {
     const token = tokenStore.get();
     const response = await fetch(`${BASE}/export/ical`, {
