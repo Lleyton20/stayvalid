@@ -173,6 +173,13 @@ export interface LoginResponse {
   challenge_token: string | null;
 }
 
+/** Enrolment material from POST /auth/mfa/setup. The secret is shown
+ * to the student once, during setup, and is never stored client-side. */
+export interface MfaSetup {
+  secret: string;
+  otpauth_uri: string;
+}
+
 export const api = {
   register: (email: string, password: string, displayName: string) =>
     request<TokenResponse>("/auth/register", {
@@ -189,6 +196,21 @@ export const api = {
     request<TokenResponse>("/auth/mfa/verify", {
       method: "POST",
       body: JSON.stringify({ challenge_token: challengeToken, code }),
+    }),
+  /** Start dashboard MFA enrolment: issues a secret; MFA stays off
+   * until mfaConfirm proves the student holds it. */
+  mfaSetup: () => request<MfaSetup>("/auth/mfa/setup", { method: "POST" }),
+  /** Confirm enrolment with a valid code (the code is then spent). */
+  mfaConfirm: (code: string) =>
+    request<void>("/auth/mfa/confirm", {
+      method: "POST",
+      body: JSON.stringify({ code }),
+    }),
+  /** Disable MFA; the backend requires a fresh code. */
+  mfaDisable: (code: string) =>
+    request<void>("/auth/mfa/disable", {
+      method: "POST",
+      body: JSON.stringify({ code }),
     }),
   demo: () => request<TokenResponse>("/auth/demo", { method: "POST" }),
   /**

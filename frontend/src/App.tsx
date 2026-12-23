@@ -21,6 +21,7 @@ import {
 } from "./lib/pwa";
 import DocumentCard from "./components/DocumentCard";
 import DocumentForm from "./components/DocumentForm";
+import MfaSettings from "./components/MfaSettings";
 import {
   api,
   type Dashboard,
@@ -419,6 +420,8 @@ export default function App() {
           </p>
         )}
       </section>
+
+      <MfaSettings user={user} onUserChange={setUser} />
 
       <footer className="app-footer">
         StayValid stores dates, not documents — no passport numbers, SEVIS

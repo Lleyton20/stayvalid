@@ -244,8 +244,13 @@ Features:
    codes are single-use via a spent-step marker, verify/disable
    are rate-limited per account, disabling requires a fresh code,
    and the sign-in screen carries the code step. Remaining before
-   "done": dashboard enrolment controls (enrolment is API-level),
-   recovery codes, and WebAuthn. Password reset implemented
+   "done": recovery codes and WebAuthn. Dashboard enrolment
+   controls shipped 2026-12-22: the "Account security" panel runs
+   setup → confirm-with-a-code and disable-with-a-fresh-code,
+   shows the secret grouped in fours as text (no QR library), and
+   holds it only in component memory; verified live end to end
+   (confirm → 204, mfa_enabled true; disable → 204, false).
+   Password reset implemented
    2026-12-20: `POST /auth/password-reset/request` answers identically
    for registered and unregistered emails (timing equalized,
    rate-limited per IP and per email); the token is hash-only,

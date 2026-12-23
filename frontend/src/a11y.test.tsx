@@ -8,6 +8,7 @@ import AgentChat from "./components/AgentChat";
 import AuthForm from "./components/AuthForm";
 import DocumentCard from "./components/DocumentCard";
 import DocumentForm from "./components/DocumentForm";
+import MfaSettings from "./components/MfaSettings";
 import Onboarding from "./components/Onboarding";
 import PasswordReset from "./components/PasswordReset";
 import TrustPage from "./components/TrustPage";
@@ -101,6 +102,38 @@ describe("axe over the real components", () => {
   it("onboarding panel has no violations", async () => {
     const { container } = render(
       <Onboarding documents={[]} onAdd={vi.fn()} />,
+    );
+    await expectNoAxeViolations(container);
+  });
+
+  it("MFA settings panel (off state) has no violations", async () => {
+    const { container } = render(
+      <MfaSettings
+        user={{
+          id: 1,
+          email: "student@example.com",
+          display_name: "Student",
+          reminder_offsets: [30],
+          mfa_enabled: false,
+        }}
+        onUserChange={vi.fn()}
+      />,
+    );
+    await expectNoAxeViolations(container);
+  });
+
+  it("MFA settings panel (on state) has no violations", async () => {
+    const { container } = render(
+      <MfaSettings
+        user={{
+          id: 1,
+          email: "student@example.com",
+          display_name: "Student",
+          reminder_offsets: [30],
+          mfa_enabled: true,
+        }}
+        onUserChange={vi.fn()}
+      />,
     );
     await expectNoAxeViolations(container);
   });

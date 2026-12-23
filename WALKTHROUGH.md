@@ -217,7 +217,15 @@ session. Codes are single-use because the matched time step is
 stored (`totp_last_step`) and only strictly newer steps verify, so
 replaying a code inside its drift window fails; disabling MFA
 requires a fresh code too, so a hijacked session cannot strip the
-second factor.
+second factor. Students enrol from the dashboard's "Account
+security" panel, not the raw API: setup displays the secret
+grouped in fours (copying by eye is the design — there is no QR
+library) alongside the otpauth:// link, the confirming code turns
+MFA on, and the panel holds the secret only in component memory,
+clearing it on confirm, cancel, and disable. The panel's rules
+(code shape, secret grouping, when confirm/disable are allowed)
+are pure logic in `lib/mfa.ts` with their own unit tests, and
+both panel states are in the axe accessibility suite.
 
 **"Where are the security boundaries?"**
 Four layers, each tested: the schema has no identifier columns; the API

@@ -268,9 +268,22 @@ to matter and plain-language guidance on where renewal actually happens.
   verify with a fresh code → 200, session issued
   ```
 
-  Honest note: enrolment is API-level today — the dashboard
-  settings control lands with later polish; the login code step
-  is in the UI. TOTP is real-time phishable (WebAuthn is
+  The dashboard now carries the enrolment control (an
+  "Account security" panel): setup shows the secret grouped in
+  fours for copying into an authenticator app — plus the
+  otpauth:// link as text, no QR library — and MFA turns on only
+  when the confirming code is entered there; turning it off from
+  the same panel requires a fresh code. The secret lives only in
+  the panel's memory during setup and is cleared on confirm,
+  cancel, and disable; it is never stored on the device. The
+  panel's rules live in pure, unit-tested logic (`lib/mfa.ts`),
+  and both panel states render clean in the axe suite. Verified
+  live against a real server process (2026-12-22): register →
+  setup issued a secret → confirm with a valid code → 204 and
+  `/auth/me` reported `mfa_enabled: true` → disable with a fresh
+  code → 204 and `mfa_enabled: false`.
+
+  Honest note: TOTP is real-time phishable (WebAuthn is
   stronger), secrets are not encrypted at rest, and there are no
   recovery codes yet.
 - **Guided onboarding** (Phase D step 1) — a new student sees a
@@ -604,8 +617,10 @@ cookies + HSTS.
   Meta's account/template approvals are done — see
   `docs/WHATSAPP.md`.
 - MFA is TOTP-only: no WebAuthn, no recovery codes, and TOTP
-  secrets are not encrypted at rest. Enrolment is API-level (the
-  login code step is in the UI). Password reset is built end to end,
+  secrets are not encrypted at rest. Enrolment and disable are in
+  the dashboard; there is no QR code (the secret is copied as
+  text, or the otpauth:// link opened on the authenticator
+  device). Password reset is built end to end,
   but with the console mailer (the local/demo default) the link is
   printed locally rather than emailed; a live reset email needs the
   SMTP settings configured (`STAYVALID_NOTIFIER=email`), and in
@@ -632,7 +647,7 @@ cookies + HSTS.
 
 ```bash
 cd backend && python -m pytest -q   # 152 tests (incl. the 56-case agent eval set): auth, TOTP MFA (RFC 6238 vectors, enrolment-by-confirmation, challenged login, spent-code replay refusal, disable with a fresh code), password reset (no-enumeration requests, hash-only single-use expiring tokens, supersede-on-new-request, session revocation on reset), CRUD, status edges, reminders, email delivery + worker failure handling, scheduler timezones + restart idempotency, reminder queue dedupe/claim/ack/recovery, reminder preferences (channel, quiet hours, snooze, acknowledge), WhatsApp notifier payloads/validation/retries, deployment packaging (Docker/Compose/Postgres wiring), backup/restore drill (round-trip, tamper refusal, non-empty-target refusal), account export/deletion (own-data-only, no credential material, password-gated delete), iCal, privacy, security regressions, agent tools + chat guardrails
-cd frontend && npm test             # 70 tests: PWA guarantees (offline snapshot round-trip/validation/credential-free storage, logout erasure, manifest installability with real PNG icons, service worker never caches API requests and falls back to the shell offline) + mobile-first guarantees (16px controls so iOS never auto-zooms, safe-area padding, 2-column status grid, full-width action buttons, no horizontal scrolling) + empty/error-state feedback (plain backend messages pass through, technical errors replaced with a next step, empty states that name the next action) + chat panel logic (starter questions, send guard, guardrail labels, message handling) + trust-page content (privacy/terms/disclaimer pages present, dates-not-documents promise, DSO boundary on every page, no perfect-security or guaranteed-delivery claims) + onboarding logic (three starter dates in order, where-to-find guidance that never asks for a number, progress/completion from tracked types only) + password-reset link parsing (fragment token extraction, junk rejection) + accessibility (axe-core over eight rendered components with zero violations, skip-link/focus/touch-target/reduced-motion guarantees)
+cd frontend && npm test             # 82 tests: PWA guarantees (offline snapshot round-trip/validation/credential-free storage, logout erasure, manifest installability with real PNG icons, service worker never caches API requests and falls back to the shell offline) + mobile-first guarantees (16px controls so iOS never auto-zooms, safe-area padding, 2-column status grid, full-width action buttons, no horizontal scrolling) + empty/error-state feedback (plain backend messages pass through, technical errors replaced with a next step, empty states that name the next action) + chat panel logic (starter questions, send guard, guardrail labels, message handling) + trust-page content (privacy/terms/disclaimer pages present, dates-not-documents promise, DSO boundary on every page, no perfect-security or guaranteed-delivery claims) + onboarding logic (three starter dates in order, where-to-find guidance that never asks for a number, progress/completion from tracked types only) + password-reset link parsing (fragment token extraction, junk rejection) + MFA settings logic (code validation, secret grouping for copying by eye, confirm/disable guards) + accessibility (axe-core over ten rendered components with zero violations, skip-link/focus/touch-target/reduced-motion guarantees)
 cd frontend && npm run build        # typecheck + production build
 cd frontend && npm run test:e2e     # 4 Playwright tests: the full student journey in a real browser (sign-up → add date → urgency → agent answer → .ics export), the document-number refusal, and the demo account — against the real backend, nothing mocked
 ```
