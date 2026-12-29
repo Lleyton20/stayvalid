@@ -158,8 +158,14 @@ Features:
    `lib/reminders.ts`) and per-reminder Snooze 7 days / "I renewed
    it" buttons in the reminders list; live-verified against a real
    server (preferences 200, half-set pair 422, snooze +7 days,
-   acknowledge-with-renewal stopped 6 and rescheduled). Remaining
-   before "done": escalation tone as expiry nears.
+   acknowledge-with-renewal stopped 6 and rescheduled). Escalation
+   tone shipped 2026-12-29: `reminder_tone()` picks one of five
+   levels from the status engine's own thresholds (early >90,
+   approaching 31–90, urgent 8–30, final week 0–7, expired <0),
+   each with a subject prefix and one plain next step — the expired
+   level directs the student to their DSO promptly — computed at
+   delivery time from real days remaining; 14 new tests. Step 4 is
+   complete.
 5. **WhatsApp channel — design first, build when approved.** — ✅ design
    doc + code interface implemented 2026-12-17: `docs/WHATSAPP.md`
    (Twilio vs Meta WhatsApp Cloud API — direct Cloud API chosen;

@@ -157,6 +157,26 @@ to matter and plain-language guidance on where renewal actually happens.
   to in_app + 22:00–07:00 → 200, a half-set quiet pair → 422,
   snooze moved a due reminder to +7 days pending, and acknowledge
   with a new expiry date stopped 6 reminders and rescheduled.
+- **Escalation tone** — a reminder's firmness now matches the
+  dashboard's own status for the same date (Phase B step 4, final
+  piece). `reminder_tone()` in `services/reminders.py` picks the
+  level from the same deterministic thresholds the status engine
+  uses — early (>90 days, "Heads up"), approaching (31–90, "Coming
+  up"), urgent (8–30, "Urgent"), final week (0–7, "Final week"),
+  expired (<0, "Expired") — and each level carries one plain next
+  step; an expired date's reminder tells the student to contact
+  their DSO promptly instead of relying on general guidance. Every
+  body still ends with the DSO line. Real delivery run (five
+  passports at different distances from 2027-01-15):
+
+  ```text
+  StayValid: Heads up: Passport expires in 120 day(s) on 2027-05-15
+  StayValid: Coming up: Passport expires in 45 day(s) on 2027-03-01
+  StayValid: Urgent: Passport expires in 12 day(s) on 2027-01-27
+  StayValid: Final week: Passport expires in 3 day(s) on 2027-01-18
+  StayValid: Expired: Passport expired on 2027-01-13
+  sent: 5
+  ```
 - **WhatsApp channel (design + interface)** — Phase B step 5.
   `docs/WHATSAPP.md` is the design doc: Meta WhatsApp Cloud API vs
   Twilio (direct Cloud API chosen — at pilot scale Twilio's markup
@@ -665,7 +685,7 @@ cookies + HSTS.
 ## Tests
 
 ```bash
-cd backend && python -m pytest -q   # 152 tests (incl. the 56-case agent eval set): auth, TOTP MFA (RFC 6238 vectors, enrolment-by-confirmation, challenged login, spent-code replay refusal, disable with a fresh code), password reset (no-enumeration requests, hash-only single-use expiring tokens, supersede-on-new-request, session revocation on reset), CRUD, status edges, reminders, email delivery + worker failure handling, scheduler timezones + restart idempotency, reminder queue dedupe/claim/ack/recovery, reminder preferences (channel, quiet hours, snooze, acknowledge), WhatsApp notifier payloads/validation/retries, deployment packaging (Docker/Compose/Postgres wiring), backup/restore drill (round-trip, tamper refusal, non-empty-target refusal), account export/deletion (own-data-only, no credential material, password-gated delete), iCal, privacy, security regressions, agent tools + chat guardrails
+cd backend && python -m pytest -q   # 166 tests (incl. the 56-case agent eval set): auth, TOTP MFA (RFC 6238 vectors, enrolment-by-confirmation, challenged login, spent-code replay refusal, disable with a fresh code), password reset (no-enumeration requests, hash-only single-use expiring tokens, supersede-on-new-request, session revocation on reset), CRUD, status edges, reminders, email delivery + worker failure handling, scheduler timezones + restart idempotency, reminder queue dedupe/claim/ack/recovery, reminder preferences (channel, quiet hours, snooze, acknowledge), reminder escalation tone (status-matched levels incl. expired), WhatsApp notifier payloads/validation/retries, deployment packaging (Docker/Compose/Postgres wiring), backup/restore drill (round-trip, tamper refusal, non-empty-target refusal), account export/deletion (own-data-only, no credential material, password-gated delete), iCal, privacy, security regressions, agent tools + chat guardrails
 cd frontend && npm test             # 105 tests: reminder-preference rules (quiet-hours pair/format rules mirroring the backend, snooze bounds, open-reminder guards, renewal-date validation) + PWA guarantees (offline snapshot round-trip/validation/credential-free storage, logout erasure, manifest installability with real PNG icons, service worker never caches API requests and falls back to the shell offline) + mobile-first guarantees (16px controls so iOS never auto-zooms, safe-area padding, 2-column status grid, full-width action buttons, no horizontal scrolling) + empty/error-state feedback (plain backend messages pass through, technical errors replaced with a next step, empty states that name the next action) + chat panel logic (starter questions, send guard, guardrail labels, message handling) + trust-page content (privacy/terms/disclaimer pages present, dates-not-documents promise, DSO boundary on every page, no perfect-security or guaranteed-delivery claims) + onboarding logic (three starter dates in order, where-to-find guidance that never asks for a number, progress/completion from tracked types only) + password-reset link parsing (fragment token extraction, junk rejection) + MFA settings logic (code validation, secret grouping for copying by eye, confirm/disable guards) + account-data logic (delete only from the confirm state with a password, password never trimmed, export filename matching the backend) + accessibility (axe-core over thirteen rendered components with zero violations, skip-link/focus/touch-target/reduced-motion guarantees)
 cd frontend && npm run build        # typecheck + production build
 cd frontend && npm run test:e2e     # 4 Playwright tests: the full student journey in a real browser (sign-up → add date → urgency → agent answer → .ics export), the document-number refusal, and the demo account — against the real backend, nothing mocked

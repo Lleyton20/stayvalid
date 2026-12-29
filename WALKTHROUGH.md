@@ -66,7 +66,20 @@ Three layers, each with one job:
    updates the document and regenerates the schedule; without one it
    marks the document's open reminders `acknowledged` — a distinct
    status, so history shows the student confirmed, not that the
-   system gave up. **WhatsApp** (Phase B step 5) is design + interface:
+   system gave up. **Escalation tone** (Phase B step 4, final piece)
+   makes the reminder itself firmer as the date nears:
+   `reminder_tone(days)` in `services/reminders.py` reuses the status
+   engine's thresholds (urgent ≤30, expiring soon ≤90) plus a
+   final-week split at 7 days, so the email can never sound calmer or
+   more alarmed than the dashboard status for the same date. Each of
+   the five levels (early / approaching / urgent / final week /
+   expired) sets a subject prefix and one plain next step; the
+   expired level tells the student to contact their DSO promptly
+   rather than rely on general guidance, and every body still ends
+   with the DSO line. Tone is computed at delivery time from the
+   real days remaining, so a snoozed or late reminder speaks for the
+   date as it stands when it sends, not when it was scheduled.
+   **WhatsApp** (Phase B step 5) is design + interface:
    `docs/WHATSAPP.md` compares Meta's Cloud API with Twilio (direct
    wins at pilot scale — one less vendor holding student numbers),
    and `services/whatsapp.py` implements `WhatsAppNotifier` against
@@ -473,7 +486,7 @@ DSO disclaimer). Each is listed in the README limitations.
 
 ## Numbers you can safely cite
 
-- 152 backend tests passing (including the 56-case agent eval set) (auth + session rotation/reuse detection,
+- 166 backend tests passing (including the 56-case agent eval set) (auth + session rotation/reuse detection,
   TOTP MFA (RFC 6238 vectors, enrolment-by-confirmation, challenged
   login, spent-code replay refusal, disable with a fresh code),
   password reset (identical responses for known/unknown emails,

@@ -13,6 +13,62 @@ logger = logging.getLogger("stayvalid.reminders")
 
 ALLOWED_OFFSETS = (180, 120, 90, 60, 45, 30, 21, 14, 7, 3, 1, 0)
 
+FINAL_WEEK_DAYS = 7
+
+
+class ReminderTone:
+    """How firmly one reminder speaks, chosen by days left.
+
+    The levels reuse the status engine's thresholds (urgent <= 30,
+    expiring soon <= 90) plus a final-week split at 7 days, so a
+    reminder never sounds calmer or more alarmed than the dashboard's
+    own status for the same date. ``action`` is general information
+    only — what to do next in plain terms — never a rule about the
+    student's own case; every body still ends with the DSO line.
+    """
+
+    def __init__(self, level: str, subject_prefix: str, action: str) -> None:
+        self.level = level
+        self.subject_prefix = subject_prefix
+        self.action = action
+
+
+def reminder_tone(days_remaining: int) -> ReminderTone:
+    """Escalation tone for a reminder, from deterministic date math."""
+    if days_remaining < 0:
+        return ReminderTone(
+            "expired",
+            "Expired",
+            "This date has passed. Contact your DSO promptly to talk "
+            "through your options — do not rely on general guidance alone.",
+        )
+    if days_remaining <= FINAL_WEEK_DAYS:
+        return ReminderTone(
+            "final_week",
+            "Final week",
+            "Act this week: start the renewal now, and check the next "
+            "step with your DSO if anything is unclear.",
+        )
+    if days_remaining <= 30:
+        return ReminderTone(
+            "urgent",
+            "Urgent",
+            "Act in the next few days: start the renewal and leave "
+            "time for appointments and processing delays.",
+        )
+    if days_remaining <= 90:
+        return ReminderTone(
+            "approaching",
+            "Coming up",
+            "Plan the renewal now so there is time for appointments "
+            "and processing.",
+        )
+    return ReminderTone(
+        "early",
+        "Heads up",
+        "No rush today — note the date and plan when you will renew.",
+    )
+
 
 def schedule_for(expiry: date, offsets: list[int]) -> list[tuple[int, date]]:
     """(offset_days, remind_on) pairs for an expiry date."""
@@ -129,12 +185,13 @@ def deliver_reminder(
         if days >= 0
         else f"expired on {document.expiry_date.isoformat()}"
     )
+    tone = reminder_tone(days)
     try:
         notifier.notify(
             to_email=owner.email,
-            subject=f"StayValid: {label} {when}",
+            subject=f"StayValid: {tone.subject_prefix}: {label} {when}",
             body=(
-                f"Your {label} {when}. "
+                f"Your {label} {when}. {tone.action} "
                 "Open StayValid for renewal guidance, and confirm "
                 "next steps with your DSO."
             ),
