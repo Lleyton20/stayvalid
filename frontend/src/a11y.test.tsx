@@ -10,6 +10,7 @@ import DocumentCard from "./components/DocumentCard";
 import DocumentForm from "./components/DocumentForm";
 import MfaSettings from "./components/MfaSettings";
 import AccountData from "./components/AccountData";
+import ReminderSettings from "./components/ReminderSettings";
 import Onboarding from "./components/Onboarding";
 import PasswordReset from "./components/PasswordReset";
 import TrustPage from "./components/TrustPage";
@@ -132,6 +133,24 @@ describe("axe over the real components", () => {
           display_name: "Student",
           reminder_offsets: [30],
           mfa_enabled: true,
+        }}
+        onUserChange={vi.fn()}
+      />,
+    );
+    await expectNoAxeViolations(container);
+  });
+
+  it("reminder preferences panel has no violations", async () => {
+    const { container } = render(
+      <ReminderSettings
+        user={{
+          id: 1,
+          email: "student@example.com",
+          display_name: "Student",
+          reminder_offsets: [30],
+          reminder_channel: "email",
+          quiet_start: "22:00",
+          quiet_end: "07:00",
         }}
         onUserChange={vi.fn()}
       />,

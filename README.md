@@ -144,8 +144,19 @@ to matter and plain-language guidance on where renewal actually happens.
   PUT /settings/preferences {"channel":"email", ...} → POST /reminders/process → {"sent":6}
   ```
 
-  Honest note: preferences, snooze, and acknowledge are API-level
-  today — dashboard buttons land with the Phase D polish pass.
+  Dashboard controls shipped 2026-12-29: the "How reminders reach
+  you" panel (`components/ReminderSettings.tsx`, pure rules in
+  `lib/reminders.ts`) sets the channel and quiet hours with the
+  backend's own rules mirrored in the form (both-or-neither,
+  HH:MM, no zero-length window), and every open reminder in the
+  list now carries "Snooze 7 days" and "I renewed it" buttons —
+  acknowledge without a new date stops that document's open
+  reminders (the confirm dialog points students with a new expiry
+  date to edit the date instead, so a fresh schedule is built).
+  Live-verified 2026-12-29 against a real server: preferences set
+  to in_app + 22:00–07:00 → 200, a half-set quiet pair → 422,
+  snooze moved a due reminder to +7 days pending, and acknowledge
+  with a new expiry date stopped 6 reminders and rescheduled.
 - **WhatsApp channel (design + interface)** — Phase B step 5.
   `docs/WHATSAPP.md` is the design doc: Meta WhatsApp Cloud API vs
   Twilio (direct Cloud API chosen — at pilot scale Twilio's markup
@@ -655,7 +666,7 @@ cookies + HSTS.
 
 ```bash
 cd backend && python -m pytest -q   # 152 tests (incl. the 56-case agent eval set): auth, TOTP MFA (RFC 6238 vectors, enrolment-by-confirmation, challenged login, spent-code replay refusal, disable with a fresh code), password reset (no-enumeration requests, hash-only single-use expiring tokens, supersede-on-new-request, session revocation on reset), CRUD, status edges, reminders, email delivery + worker failure handling, scheduler timezones + restart idempotency, reminder queue dedupe/claim/ack/recovery, reminder preferences (channel, quiet hours, snooze, acknowledge), WhatsApp notifier payloads/validation/retries, deployment packaging (Docker/Compose/Postgres wiring), backup/restore drill (round-trip, tamper refusal, non-empty-target refusal), account export/deletion (own-data-only, no credential material, password-gated delete), iCal, privacy, security regressions, agent tools + chat guardrails
-cd frontend && npm test             # 91 tests: PWA guarantees (offline snapshot round-trip/validation/credential-free storage, logout erasure, manifest installability with real PNG icons, service worker never caches API requests and falls back to the shell offline) + mobile-first guarantees (16px controls so iOS never auto-zooms, safe-area padding, 2-column status grid, full-width action buttons, no horizontal scrolling) + empty/error-state feedback (plain backend messages pass through, technical errors replaced with a next step, empty states that name the next action) + chat panel logic (starter questions, send guard, guardrail labels, message handling) + trust-page content (privacy/terms/disclaimer pages present, dates-not-documents promise, DSO boundary on every page, no perfect-security or guaranteed-delivery claims) + onboarding logic (three starter dates in order, where-to-find guidance that never asks for a number, progress/completion from tracked types only) + password-reset link parsing (fragment token extraction, junk rejection) + MFA settings logic (code validation, secret grouping for copying by eye, confirm/disable guards) + account-data logic (delete only from the confirm state with a password, password never trimmed, export filename matching the backend) + accessibility (axe-core over twelve rendered components with zero violations, skip-link/focus/touch-target/reduced-motion guarantees)
+cd frontend && npm test             # 105 tests: reminder-preference rules (quiet-hours pair/format rules mirroring the backend, snooze bounds, open-reminder guards, renewal-date validation) + PWA guarantees (offline snapshot round-trip/validation/credential-free storage, logout erasure, manifest installability with real PNG icons, service worker never caches API requests and falls back to the shell offline) + mobile-first guarantees (16px controls so iOS never auto-zooms, safe-area padding, 2-column status grid, full-width action buttons, no horizontal scrolling) + empty/error-state feedback (plain backend messages pass through, technical errors replaced with a next step, empty states that name the next action) + chat panel logic (starter questions, send guard, guardrail labels, message handling) + trust-page content (privacy/terms/disclaimer pages present, dates-not-documents promise, DSO boundary on every page, no perfect-security or guaranteed-delivery claims) + onboarding logic (three starter dates in order, where-to-find guidance that never asks for a number, progress/completion from tracked types only) + password-reset link parsing (fragment token extraction, junk rejection) + MFA settings logic (code validation, secret grouping for copying by eye, confirm/disable guards) + account-data logic (delete only from the confirm state with a password, password never trimmed, export filename matching the backend) + accessibility (axe-core over thirteen rendered components with zero violations, skip-link/focus/touch-target/reduced-motion guarantees)
 cd frontend && npm run build        # typecheck + production build
 cd frontend && npm run test:e2e     # 4 Playwright tests: the full student journey in a real browser (sign-up → add date → urgency → agent answer → .ics export), the document-number refusal, and the demo account — against the real backend, nothing mocked
 ```

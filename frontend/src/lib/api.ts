@@ -14,6 +14,10 @@ export interface User {
   email: string;
   display_name: string;
   reminder_offsets: number[];
+  timezone?: string;
+  reminder_channel?: "email" | "in_app";
+  quiet_start?: string | null;
+  quiet_end?: string | null;
   mfa_enabled?: boolean;
 }
 
@@ -48,7 +52,17 @@ export interface Reminder {
   document_label: string;
   offset_days: number;
   remind_on: string;
-  status: "pending" | "due" | "sent" | "cancelled";
+  status: "pending" | "due" | "sent" | "cancelled" | "acknowledged";
+}
+
+/** Result of acknowledging a reminder (Phase B step 4): how many
+ * open reminders stopped, and whether a new expiry date rebuilt the
+ * document's schedule. */
+export interface AcknowledgeResult {
+  document_id: number;
+  expiry_date: string;
+  reminders_stopped: number;
+  rescheduled: boolean;
 }
 
 export interface AgentChatResponse {
@@ -268,6 +282,31 @@ export const api = {
     request<User>("/settings/reminders", {
       method: "PUT",
       body: JSON.stringify({ offsets }),
+    }),
+  /** Reminder preferences (Phase B step 4): channel choice + quiet
+   * hours. The backend re-validates the pair rules. */
+  updateReminderPreferences: (prefs: {
+    channel: "email" | "in_app";
+    quiet_start: string | null;
+    quiet_end: string | null;
+  }) =>
+    request<User>("/settings/preferences", {
+      method: "PUT",
+      body: JSON.stringify(prefs),
+    }),
+  /** Snooze one open reminder 1–30 days from today. */
+  snoozeReminder: (id: number, days: number) =>
+    request<Reminder>(`/reminders/${id}/snooze`, {
+      method: "POST",
+      body: JSON.stringify({ days }),
+    }),
+  /** Acknowledge a reminder's document as renewed; with a new expiry
+   * date the backend updates the document and rebuilds its schedule,
+   * without one it stops the document's open reminders. */
+  acknowledgeReminder: (id: number, newExpiryDate: string | null) =>
+    request<AcknowledgeResult>(`/reminders/${id}/acknowledge`, {
+      method: "POST",
+      body: JSON.stringify({ new_expiry_date: newExpiryDate }),
     }),
   guidance: (type: DocumentType) => request<Guidance>(`/guidance/${type}`),
   /** Guarded agent chat (Phase A). The backend never persists messages;

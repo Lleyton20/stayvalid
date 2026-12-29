@@ -152,9 +152,14 @@ Features:
    `acknowledged`, a new status that keeps the history). Verified
    live against the seeded demo account (snooze → +7 days pending;
    acknowledge with renewal stopped 6 reminders and rescheduled;
-   in-app process sent 0, switching back to email sent 6). Remaining
-   before "done": dashboard controls for these settings (Phase D
-   polish) and escalation tone as expiry nears.
+   in-app process sent 0, switching back to email sent 6). Dashboard
+   controls shipped 2026-12-29: the "How reminders reach you" panel
+   (channel + quiet hours, backend rules mirrored in pure
+   `lib/reminders.ts`) and per-reminder Snooze 7 days / "I renewed
+   it" buttons in the reminders list; live-verified against a real
+   server (preferences 200, half-set pair 422, snooze +7 days,
+   acknowledge-with-renewal stopped 6 and rescheduled). Remaining
+   before "done": escalation tone as expiry nears.
 5. **WhatsApp channel — design first, build when approved.** — ✅ design
    doc + code interface implemented 2026-12-17: `docs/WHATSAPP.md`
    (Twilio vs Meta WhatsApp Cloud API — direct Cloud API chosen;

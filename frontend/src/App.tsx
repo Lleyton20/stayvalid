@@ -23,6 +23,8 @@ import DocumentCard from "./components/DocumentCard";
 import DocumentForm from "./components/DocumentForm";
 import MfaSettings from "./components/MfaSettings";
 import AccountData from "./components/AccountData";
+import ReminderSettings from "./components/ReminderSettings";
+import { canAcknowledge, canSnooze } from "./lib/reminders";
 import {
   api,
   tokenStore,
@@ -194,6 +196,40 @@ export default function App() {
       setGuidance(await api.guidance(type));
     } catch (err) {
       setError(friendlyError(err, "guidance"));
+    }
+  }
+
+  const [reminderBusy, setReminderBusy] = useState(false);
+
+  async function snoozeReminder(r: Reminder) {
+    if (!canSnooze(r.status, 7, reminderBusy)) return;
+    setReminderBusy(true);
+    try {
+      await api.snoozeReminder(r.id, 7);
+      await refresh();
+    } catch (err) {
+      setError(friendlyError(err, "reminders"));
+    } finally {
+      setReminderBusy(false);
+    }
+  }
+
+  async function acknowledgeReminder(r: Reminder) {
+    if (!canAcknowledge(r.status, reminderBusy)) return;
+    if (
+      !window.confirm(
+        `Mark ${r.document_label} as renewed? This stops its open reminders. If you have a new expiry date, edit the date instead so a fresh schedule is built.`,
+      )
+    )
+      return;
+    setReminderBusy(true);
+    try {
+      await api.acknowledgeReminder(r.id, null);
+      await refresh();
+    } catch (err) {
+      setError(friendlyError(err, "reminders"));
+    } finally {
+      setReminderBusy(false);
     }
   }
 
@@ -426,7 +462,23 @@ export default function App() {
                 {r.offset_days === 0
                   ? "expires that day"
                   : `${r.offset_days} days before expiry`}
-                ){r.status === "due" ? " · due now" : ""}
+                ){r.status === "due" ? " · due now" : ""}{" "}
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={!canSnooze(r.status, 7, reminderBusy)}
+                  onClick={() => void snoozeReminder(r)}
+                >
+                  Snooze 7 days
+                </button>{" "}
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={!canAcknowledge(r.status, reminderBusy)}
+                  onClick={() => void acknowledgeReminder(r)}
+                >
+                  I renewed it
+                </button>
               </li>
             ))}
           </ul>
@@ -436,6 +488,8 @@ export default function App() {
           </p>
         )}
       </section>
+
+      <ReminderSettings user={user} onUserChange={setUser} />
 
       <MfaSettings user={user} onUserChange={setUser} />
 

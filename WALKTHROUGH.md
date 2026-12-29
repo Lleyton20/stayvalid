@@ -81,8 +81,13 @@ Three layers, each with one job:
    stored and there is no opt-in flow, because a number is sensitive
    data that is only collected with explicit consent once the Meta
    business account, number, and template are approved — steps only
-   the project owner can complete, listed in the design doc. All three actions are API-level today; dashboard
-   buttons are Phase D polish, stated plainly in the README.
+   the project owner can complete, listed in the design doc. Dashboard controls for preferences,
+   snooze, and acknowledge shipped 2026-12-29: the "How reminders
+   reach you" panel and per-reminder buttons, with the backend's
+   validation rules mirrored as pure logic in `lib/reminders.ts`
+   (13 tests) plus an axe render of the panel; live-verified against
+   a real server (preferences 200, half-set quiet pair 422, snooze
+   +7 days, acknowledge-with-renewal stopped 6 and rescheduled).
 3. **Agent chat** (`services/agent_chat.py` + `routers/agent.py`) —
    `POST /agent/chat`, authenticated and rate-limited, messages never
    persisted. Guardrails run in code before any planner: document
@@ -489,7 +494,11 @@ DSO disclaimer). Each is listed in the README limitations.
   cascading to documents/reminders/sessions),
   iCal output/escaping, privacy
   schema/API enforcement, security regressions from the 2026-12-14 audit)
-- 91 frontend tests passing (Vitest: PWA — offline snapshot
+- 105 frontend tests passing (Vitest: reminder preferences —
+  quiet-hours pair/format/zero-length rules mirroring the backend,
+  snooze-day bounds, open-reminder-only snooze/acknowledge guards,
+  future-date renewal validation, plus an axe render of the
+  preferences panel; PWA — offline snapshot
   round-trip/validation/credential-free storage and logout erasure,
   manifest installability with real PNG icons, service worker that
   never caches API requests; mobile-first guarantees — 16px
