@@ -10,7 +10,7 @@ around and both would turn a downloaded file into a secret.
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..models import Document, Reminder, User
+from ..models import Document, Feedback, Reminder, User
 
 EXPORT_FORMAT = "stayvalid-account-export-v1"
 
@@ -25,6 +25,11 @@ def build_account_export(db: Session, user: User) -> dict:
         select(Reminder)
         .where(Reminder.user_id == user.id)
         .order_by(Reminder.remind_on, Reminder.id)
+    ).all()
+    feedback = db.scalars(
+        select(Feedback)
+        .where(Feedback.user_id == user.id)
+        .order_by(Feedback.created_at, Feedback.id)
     ).all()
     return {
         "format": EXPORT_FORMAT,
@@ -61,6 +66,15 @@ def build_account_export(db: Session, user: User) -> dict:
                 "sent_at": rem.sent_at.isoformat() if rem.sent_at else None,
             }
             for rem in reminders
+        ],
+        "feedback": [
+            {
+                "id": item.id,
+                "category": item.category,
+                "message": item.message,
+                "created_at": item.created_at.isoformat() if item.created_at else None,
+            }
+            for item in feedback
         ],
         "not_included": (
             "StayValid stores no document numbers or images by design. "

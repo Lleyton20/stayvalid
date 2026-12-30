@@ -374,9 +374,18 @@ Features / work:
 1. **Pilot plan** — ~20 ASA students, recruited in person; manual onboarding
    help from Lleyton; a named feedback channel; explicit consent and
    privacy explanation in plain English before anyone adds a date.
-2. **Feedback loop** — in-app feedback button, weekly review of what
-   confused people, fixes shipped through the daily builds; a public
-   changelog students can see.
+2. **Feedback loop** — ◐ in-app feedback shipped 2026-12-30:
+   dashboard panel + `POST/GET /feedback` (categories confused /
+   bug / idea / other, per-account rate limit, own-feedback listing
+   only), with the agent's date-aware document-number detector
+   refusing — never storing or echoing — any message containing a
+   document number; feedback is included in the account export and
+   deleted with the account, and the Privacy Policy now lists it as
+   stored data. Remaining before "done": an actual pilot to collect
+   feedback from, the weekly review of what confused people, fixes
+   shipped through the daily builds, and a public changelog students
+   can see. There is no admin review screen yet — pilot review
+   reads the database/export.
 3. **Honest metrics** — define before launch, report only what's measured:
    students onboarded [measure], dates tracked [measure], reminders
    delivered [measure], renewals confirmed before expiry [measure],

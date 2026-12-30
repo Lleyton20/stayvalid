@@ -24,6 +24,7 @@ import DocumentForm from "./components/DocumentForm";
 import MfaSettings from "./components/MfaSettings";
 import AccountData from "./components/AccountData";
 import ReminderSettings from "./components/ReminderSettings";
+import FeedbackPanel from "./components/FeedbackPanel";
 import { canAcknowledge, canSnooze } from "./lib/reminders";
 import {
   api,
@@ -492,6 +493,8 @@ export default function App() {
       <ReminderSettings user={user} onUserChange={setUser} />
 
       <MfaSettings user={user} onUserChange={setUser} />
+
+      <FeedbackPanel />
 
       <AccountData onDeleted={handleAccountDeleted} />
 

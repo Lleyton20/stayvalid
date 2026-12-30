@@ -309,6 +309,17 @@ export const api = {
       body: JSON.stringify({ new_expiry_date: newExpiryDate }),
     }),
   guidance: (type: DocumentType) => request<Guidance>(`/guidance/${type}`),
+  /** Pilot feedback (Phase E step 2): submit one item, and list the
+   * student's own past feedback (newest first). The backend refuses
+   * — without storing or echoing — a message that looks like it
+   * contains a document number. */
+  submitFeedback: (input: { category: string; message: string }) =>
+    request<import("./feedbackForm").FeedbackItem>("/feedback", {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
+  listFeedback: () =>
+    request<import("./feedbackForm").FeedbackItem[]>("/feedback"),
   /** Guarded agent chat (Phase A). The backend never persists messages;
    * the panel keeps them in component memory only. */
   agentChat: (message: string) =>

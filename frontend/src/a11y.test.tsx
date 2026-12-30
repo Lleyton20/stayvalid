@@ -14,6 +14,7 @@ import ReminderSettings from "./components/ReminderSettings";
 import Onboarding from "./components/Onboarding";
 import PasswordReset from "./components/PasswordReset";
 import TrustPage from "./components/TrustPage";
+import FeedbackPanel from "./components/FeedbackPanel";
 import type { TrackedDocument } from "./lib/api";
 
 /**
@@ -98,6 +99,11 @@ describe("axe over the real components", () => {
     const { container } = render(
       <DocumentForm initial={null} onSave={vi.fn()} onCancel={vi.fn()} />,
     );
+    await expectNoAxeViolations(container);
+  });
+
+  it("pilot feedback panel has no violations", async () => {
+    const { container } = render(<FeedbackPanel />);
     await expectNoAxeViolations(container);
   });
 

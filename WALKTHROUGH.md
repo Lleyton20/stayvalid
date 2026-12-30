@@ -478,6 +478,27 @@ drops the dates-not-documents promise, the DSO boundary, or starts
 claiming guaranteed delivery — a privacy page that drifts from the
 code is treated as a bug, not a copy edit.
 
+**"How will you learn from pilot students?"**
+Phase E step 2, shipped 2026-12-30: an in-app feedback loop. The
+dashboard panel (`components/FeedbackPanel.tsx`, pure rules in
+`lib/feedbackForm.ts`) takes a category (confused / bug / idea /
+other) plus a message; `POST /feedback` stores it under the student's
+account (rate-limited 20/hour per account), `GET /feedback` lists
+only their own items back, the account export includes their
+feedback, and account deletion cascades to it — feedback is the
+student's data, not a side channel. The interesting guardrail:
+feedback is free text, so the service runs the agent's date-aware
+document-number detector before storing — a SEVIS/SSN-style number
+is refused with a 422 that never stores and never echoes it, while
+a date (2027-03-01) passes, because students legitimately mention
+dates. That date-awareness is why the check lives in the service,
+not a schema digit validator (which false-positives on ISO dates
+and would echo the number in its error body — caught by the new
+tests on the first run). 8 backend + 7 frontend tests; live-verified
+2026-12-30 (submit 201, SEVIS refusal with the list unchanged,
+export inclusion). Honest limits: no admin review screen yet —
+pilot review reads the database/export — and no pilot has run.
+
 **"What did you deliberately not build?"**
 A live-verified email send (needs provider credentials; the scheduler
 worker itself is built and tested, just not deployed yet), document uploads (by design — never),
@@ -486,7 +507,7 @@ DSO disclaimer). Each is listed in the README limitations.
 
 ## Numbers you can safely cite
 
-- 166 backend tests passing (including the 56-case agent eval set) (auth + session rotation/reuse detection,
+- 174 backend tests passing (including the 56-case agent eval set) (auth + session rotation/reuse detection,
   TOTP MFA (RFC 6238 vectors, enrolment-by-confirmation, challenged
   login, spent-code replay refusal, disable with a fresh code),
   password reset (identical responses for known/unknown emails,
@@ -506,8 +527,13 @@ DSO disclaimer). Each is listed in the README limitations.
   in the export, deletion gated on re-entering the password and
   cascading to documents/reminders/sessions),
   iCal output/escaping, privacy
-  schema/API enforcement, security regressions from the 2026-12-14 audit)
-- 105 frontend tests passing (Vitest: reminder preferences —
+  schema/API enforcement, pilot feedback (own-only listing,
+  document-number refusal never stored or echoed, dates allowed,
+  export inclusion, per-account rate limit),
+  security regressions from the 2026-12-14 audit)
+- 112 frontend tests passing (Vitest: pilot feedback form rules —
+  categories and length bounds mirroring the backend, trimmed
+  payload, plus an axe render of the panel; reminder preferences —
   quiet-hours pair/format/zero-length rules mirroring the backend,
   snooze-day bounds, open-reminder-only snooze/acknowledge guards,
   future-date renewal validation, plus an axe render of the
@@ -529,7 +555,7 @@ DSO disclaimer). Each is listed in the README limitations.
   copying by eye, confirm/disable guards; account data — delete only
   from the confirm state with a password, the password never trimmed,
   export filename matching the backend; accessibility — axe-core
-  over the twelve rendered components with zero violations,
+  over the fourteen rendered components with zero violations,
   skip-link/focus/touch-target/reduced-motion guarantees)
 - 7 document types, 4 status levels, 12 configurable reminder offsets
 - Frontend typechecks strict and builds; CI runs backend tests, frontend

@@ -64,6 +64,7 @@ export const TRUST_PAGES: readonly TrustPage[] = [
           "For each tracked document: its type, an optional label, its expiry date, an optional issue date, and any note you write",
           "Your reminder settings: how many days ahead to remind you, your timezone, your channel choice (email or in-app only), and any quiet hours you set",
           "Your reminder history: which reminders were scheduled, sent, snoozed, or acknowledged",
+          "Feedback you choose to send from the app: its category and the message you wrote — it is part of your account export and is deleted with your account",
           "Session records that hold only a hash of your refresh token, so a stolen database copy cannot be used to sign in as you",
           "On your own device only: if you use the installed (PWA) version, a copy of your tracked dates and reminders is kept in your browser's local storage so you can see them offline — it is labelled with when it was saved, erased when you log out, and never includes tokens or chat messages",
         ],

@@ -37,6 +37,17 @@ class ReminderStatus(str, enum.Enum):
     acknowledged = "acknowledged"
 
 
+class FeedbackCategory(str, enum.Enum):
+    # Pilot feedback (Phase E step 2): what confused a student, what
+    # broke, an idea, or anything else. A closed set so the weekly
+    # pilot review can count categories instead of re-reading free
+    # text to find the pattern.
+    confused = "confused"
+    bug = "bug"
+    idea = "idea"
+    other = "other"
+
+
 class ReminderChannel(str, enum.Enum):
     # Reminders are emailed when they come due (the default).
     email = "email"
@@ -103,6 +114,9 @@ class User(Base):
     password_reset_tokens: Mapped[list["PasswordResetToken"]] = relationship(
         back_populates="owner", cascade="all, delete-orphan"
     )
+    feedback: Mapped[list["Feedback"]] = relationship(
+        back_populates="owner", cascade="all, delete-orphan"
+    )
 
     @property
     def offsets(self) -> list[int]:
@@ -165,6 +179,30 @@ class Reminder(Base):
 
     owner: Mapped[User] = relationship(back_populates="reminders")
     document: Mapped[Document] = relationship(back_populates="reminders")
+
+
+class Feedback(Base):
+    """One pilot-feedback item from a student (Phase E step 2).
+
+    Free text, but never a document number: the service layer runs
+    the agent's document-number detector before a row is created, so
+    a refused message is never stored. Feedback belongs to the
+    student — it is exported with their account and deleted with it.
+    """
+
+    __tablename__ = "feedback"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    category: Mapped[str] = mapped_column(String(20), index=True)
+    message: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow
+    )
+
+    owner: Mapped[User] = relationship(back_populates="feedback")
 
 
 class RefreshToken(Base):

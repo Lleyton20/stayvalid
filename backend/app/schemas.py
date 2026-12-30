@@ -7,7 +7,7 @@ smuggled into notes either.
 """
 
 import re
-from datetime import date
+from datetime import date, datetime
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
@@ -284,6 +284,42 @@ class AcknowledgeOut(BaseModel):
     expiry_date: date
     reminders_stopped: int
     rescheduled: bool
+
+
+class FeedbackIn(StrictModel):
+    """One pilot-feedback submission (Phase E step 2).
+
+    Document numbers are refused by the service layer's date-aware
+    detector (the agent's), not by a schema digit check: a plain
+    digit-run validator would false-positive on dates like
+    2027-03-01, which students legitimately mention, and a schema
+    rejection would echo the refused number back in the error body.
+    The service refusal never echoes it and never stores it.
+    """
+
+    category: str = Field(pattern=r"^(confused|bug|idea|other)$")
+    message: str = Field(min_length=5, max_length=1000)
+
+    @field_validator("message")
+    @classmethod
+    def _no_control_chars(cls, value: str) -> str:
+        if _CONTROL_CHARS.search(value):
+            raise ValueError("Control characters are not allowed.")
+        return value
+
+    @field_validator("message")
+    @classmethod
+    def _not_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Tell us what happened in a few words.")
+        return value
+
+
+class FeedbackOut(BaseModel):
+    id: int
+    category: str
+    message: str
+    created_at: datetime | None
 
 
 class DashboardOut(BaseModel):
